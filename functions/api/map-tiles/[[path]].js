@@ -16,8 +16,8 @@ function timestamp(key) {
   return Number.isFinite(date) && hourKey(date) === key ? date : NaN;
 }
 
-async function fetchRelease(url, headers, fetcher) {
-  const signal = AbortSignal.timeout(5000);
+async function fetchRelease(url, headers, fetcher, timeout = 5000) {
+  const signal = AbortSignal.timeout(timeout);
   const response = await fetcher(url, { headers, redirect: 'manual', signal });
   if (response.status !== 302 && response.status !== 307) return response;
   await response.body?.cancel();
@@ -34,24 +34,27 @@ function unavailable(status) {
 
 async function findManifest(now, fetcher) {
   const current = Math.floor(now / (6 * HOUR)) * 6 * HOUR;
-  const oldest = now - 16 * HOUR;
+  const oldest = Math.floor(now / HOUR) * HOUR - 24 * HOUR;
   const currentHour = hourKey(now);
-  for (let run = current; run >= oldest; run -= 6 * HOUR) {
+  const runs = [];
+  for (let run = current; run >= oldest; run -= 6 * HOUR) runs.push(run);
+  const manifests = await Promise.all(runs.map(async run => {
     const key = hourKey(run);
     try {
-      const response = await fetchRelease(RELEASE + key + '/manifest.json', {}, fetcher);
-      if (!response.ok) { await response.body?.cancel(); continue; }
+      const response = await fetchRelease(RELEASE + key + '/manifest.json', {}, fetcher, 3000);
+      if (!response.ok) { await response.body?.cancel(); return null; }
       const manifest = await response.json();
       const validGrid = manifest.tileSize === 512 && manifest.maxZoom === 3
         || manifest.tileSize === 256 && manifest.maxZoom === TILE_ZOOM;
       if (manifest.version !== 1 || manifest.run !== key || !validGrid || !Array.isArray(manifest.frames)
           || manifest.frames.length !== 24
           || manifest.frames.some((frame, index) => frame !== hourKey(run + (index + 1) * HOUR))
-          || !manifest.frames.includes(currentHour)) continue;
-      return Response.json(manifest, { headers: { 'Cache-Control': 'public, max-age=240' } });
-    } catch (error) { /* A previous complete run may still cover this hour. */ }
-  }
-  return unavailable(503);
+          || !manifest.frames.includes(currentHour)) return null;
+      return manifest;
+    } catch (error) { return null; }
+  }));
+  const manifest = manifests.find(Boolean);
+  return manifest ? Response.json(manifest, { headers: { 'Cache-Control': 'public, max-age=240' } }) : unavailable(503);
 }
 
 class ReleaseArchive {

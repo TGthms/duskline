@@ -74,5 +74,21 @@ test('weather tiles reject invalid coordinates and discover a previous complete 
   const result = await serveMapTile(new Request(endpoint + 'manifest.json'), options);
   assert.equal(result.status, 200);
   assert.equal((await result.json()).run, run);
-  assert.equal(calls.length, 2);
+  assert.equal(calls.length, 4);
+});
+
+test('weather manifest uses a complete older run only while it covers the current hour', async () => {
+  const { serveMapTile } = await api;
+  const start = Date.parse('2026-11-19T00:00:00Z');
+  const frames = Array.from({ length:24 }, (_, index) =>
+    new Date(start + (index + 1) * 3600000).toISOString().slice(0,13).replace(/[-T]/g,''));
+  const fetcher = async url => url === assetPrefix + '/manifest.json'
+    ? Response.json({ version:1, run, frames, tileSize:512, maxZoom:3 })
+    : new Response(null, { status:404 });
+  for (const [hour, status] of [[19,200], [24,200], [25,503]]) {
+    const result = await serveMapTile(new Request(endpoint + 'manifest.json'), {
+      now:start + hour * 3600000 + 900000, fetcher
+    });
+    assert.equal(result.status, status);
+  }
 });
