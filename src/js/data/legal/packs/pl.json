@@ -28,7 +28,7 @@
   "legal.terms.p4": "Korzystaj z duskline zgodnie z prawem i odpowiedzialnie. Nie zakłócaj działania aplikacji, nie przeciążaj usług dostawców i nie polegaj na niej tam, gdzie wymagane jest źródło profesjonalne lub oficjalne.",
   "legal.terms.h5": "Zmiany",
   "legal.terms.p5": "Niniejsze warunki mogą być rewidowane wraz z rozwojem aplikacji. Dalsze korzystanie po dacie wejścia w życie oznacza akceptację zaktualizowanych warunków.",
-  "legal.privacy.map": "Żądania kafelków wysyłają do OpenFreeMap widoczny obszar mapy i poziom powiększenia. Po załadowaniu szczegółowej mapy duskline wysyła też do Open-Meteo próbkowaną siatkę współrzędnych dla tego widoku. Przesunięcie mapy pobiera nową siatkę; zmiana warstwy lub godziny korzysta z już wczytanych danych.",
+  "legal.privacy.map": "Żądania kafelków wysyłają do OpenFreeMap widoczny obszar mapy i poziom powiększenia. Żądania kafelków prognozy trafiają do duskline i mogą zawierać widoczny obszar, poziom powiększenia, warstwę i godzinę prognozy. W przypadku jakości powietrza oraz braku kafelków prognozy mapa przesyła do Open-Meteo siatkę próbkowanych współrzędnych.",
   "legal.privacy.pushTitle": "Powiadomienia",
   "legal.privacy.push": "Włączenie zapisuje miejsca i subskrypcję na serwerze duskline na 90 dni, odnawiane podczas używania aplikacji. Wyłączenie usuwa rekord."
 }

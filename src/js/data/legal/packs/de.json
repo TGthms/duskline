@@ -28,7 +28,7 @@
   "legal.terms.p4": "Nutzen Sie duskline rechtmäßig und verantwortungsvoll. Stören Sie die App nicht, überlasten Sie keine Anbieterdienste und verlassen Sie sich nicht darauf, wo eine professionelle oder amtliche Quelle erforderlich ist.",
   "legal.terms.h5": "Änderungen",
   "legal.terms.p5": "Diese Bedingungen können mit der Weiterentwicklung der App überarbeitet werden. Die weitere Nutzung nach dem Gültigkeitsdatum bedeutet, dass Sie die aktualisierten Bedingungen akzeptieren.",
-  "legal.privacy.map": "Kartenkachelanfragen senden den sichtbaren Kartenausschnitt und die Zoomstufe an OpenFreeMap. Beim Laden der detaillierten Karte sendet duskline außerdem ein abgetastetes Koordinatenraster für diesen Ausschnitt an Open-Meteo. Beim Verschieben der Karte wird ein neues Raster angefragt; ein Wechsel der Ebene oder Stunde nutzt bereits geladene Daten.",
+  "legal.privacy.map": "Kartenkachelanfragen senden den sichtbaren Kartenausschnitt und die Zoomstufe an OpenFreeMap. Anfragen für Vorhersagekacheln gehen an duskline und können den sichtbaren Kartenausschnitt, die Zoomstufe, die Ebene und die Vorhersagestunde enthalten. Für die Luftqualität und bei fehlenden Vorhersagekacheln sendet die Karte ein Raster von Stichprobenkoordinaten an Open-Meteo.",
   "legal.privacy.pushTitle": "Benachrichtigungen",
   "legal.privacy.push": "Beim Aktivieren speichert duskline Orte und Push-Abonnement 90 Tage auf seinem Server; die Nutzung verlängert diese Frist. Ausschalten löscht den Eintrag."
 }

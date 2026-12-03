@@ -28,7 +28,7 @@
   "legal.terms.p4": "Používejte duskline zákonně a odpovědně. Nerušte aplikaci, nepřetěžujte služby poskytovatelů a nespoléhejte na ni tam, kde je vyžadován profesionální nebo oficiální zdroj.",
   "legal.terms.h5": "Změny",
   "legal.terms.p5": "Tyto podmínky se mohou revidovat s vývojem aplikace. Pokračující používání po datu účinnosti znamená, že přijímáte aktualizované podmínky.",
-  "legal.privacy.map": "Požadavky na mapové dlaždice odesílají do OpenFreeMap viditelnou oblast mapy a úroveň přiblížení. Po načtení podrobné mapy odešle duskline do Open-Meteo také vzorkovanou síť souřadnic pro tento pohled. Posunutím mapy se vyžádá nová síť; změna vrstvy nebo hodiny používá již načtená data.",
+  "legal.privacy.map": "Požadavky na mapové dlaždice odesílají do OpenFreeMap viditelnou oblast mapy a úroveň přiblížení. Požadavky na dlaždice předpovědi směřují do duskline a mohou obsahovat viditelnou oblast, úroveň přiblížení, vrstvu a hodinu předpovědi. Pro údaje o kvalitě ovzduší a při nedostupnosti dlaždic předpovědi mapa odesílá do Open-Meteo síť vzorkovaných souřadnic.",
   "legal.privacy.pushTitle": "Oznámení",
   "legal.privacy.push": "Zapnutí uloží místa a odběr na server duskline na 90 dní, obnovených používáním aplikace. Vypnutí záznam odstraní."
 }

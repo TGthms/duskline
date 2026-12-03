@@ -28,7 +28,7 @@
   "legal.terms.p4": "Käytä dusklinea lainmukaisesti ja vastuullisesti. Älä häiritse sovellusta, ylikuormita tarjoajien palveluita äläkä luota siihen, kun tarvitaan ammattimaista tai virallista lähdettä.",
   "legal.terms.h5": "Muutokset",
   "legal.terms.p5": "Näitä ehtoja voidaan tarkistaa sovelluksen kehittyessä. Jatkuva käyttö voimaantulopäivän jälkeen merkitsee päivitettyjen ehtojen hyväksymistä.",
-  "legal.privacy.map": "Karttaruutupyynnöt lähettävät näkyvän kartta-alueen ja zoomaustason OpenFreeMapille. Kun yksityiskohtainen kartta latautuu, duskline lähettää Open-Meteolle myös näytön koordinaateista muodostetun näyteruudukon. Kartan siirtäminen pyytää uuden ruudukon; kerroksen tai tunnin vaihtaminen käyttää jo ladattuja tietoja.",
+  "legal.privacy.map": "Karttaruutupyynnöt lähettävät näkyvän kartta-alueen ja zoomaustason OpenFreeMapille. Ennustekarttaruutujen pyynnöt lähetetään dusklineen, ja ne voivat sisältää näkyvän alueen, zoomaustason, karttatason ja ennustetunnin. Ilmanlaatutietoja varten ja ennustekarttaruutujen puuttuessa kartta lähettää näytekoordinaattien ruudukon Open-Meteoon.",
   "legal.privacy.pushTitle": "Ilmoitukset",
   "legal.privacy.push": "Käyttöönotto tallentaa paikat ja tilauksen duskline-palvelimelle 90 päiväksi; käyttö uusii ajan. Poistaminen käytöstä poistaa tietueen."
 }

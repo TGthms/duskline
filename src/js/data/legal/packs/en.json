@@ -28,7 +28,7 @@
   "legal.terms.p4": "Use duskline lawfully and responsibly. Do not interfere with the app, overload provider services, or rely on it where a professional or official source is required.",
   "legal.terms.h5": "Changes",
   "legal.terms.p5": "These terms may be revised as the app evolves. Continued use after the effective date means you accept the updated terms.",
-  "legal.privacy.map": "Map tile requests send the visible map area and zoom level to OpenFreeMap. When the detailed map loads, duskline also sends a sampled grid of coordinates for that view to Open-Meteo. Moving the map requests another grid; changing the displayed layer or hour uses data already loaded.",
+  "legal.privacy.map": "Map tile requests send the visible map area and zoom level to OpenFreeMap. Forecast tile requests go to duskline and may include the visible area, zoom level, layer, and forecast hour. For air quality and when forecast tiles are unavailable, the map sends a sampled grid of coordinates to Open-Meteo.",
   "legal.privacy.pushTitle": "Notifications",
   "legal.privacy.push": "Enabling notifications stores your selected places and subscription securely on duskline’s server for 90 days, renewed when you use the app. Turning notifications off removes the server record."
 }

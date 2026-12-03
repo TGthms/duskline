@@ -28,7 +28,7 @@
   "legal.terms.p4": "請合法、負責任地使用 duskline。請勿干擾應用程式、使提供者服務過載，或在需要專業或官方來源的場合依賴本應用程式。",
   "legal.terms.h5": "變更",
   "legal.terms.p5": "隨著應用程式演進，本條款可能會修訂。生效日期之後繼續使用，即表示您接受更新後的條款。",
-  "legal.privacy.map": "地圖磚請求會將可見地圖區域與縮放層級傳送至 OpenFreeMap。詳細地圖載入時，duskline 也會將該畫面的取樣座標網格傳送至 Open-Meteo。移動地圖會重新請求網格；切換圖層或時間則使用已載入的資料。",
+  "legal.privacy.map": "地圖磚請求會將可見地圖區域與縮放層級傳送至 OpenFreeMap。預報圖磚請求會傳送至 duskline，可能包含可見區域、縮放層級、圖層和預報時刻。顯示空氣品質或預報圖磚無法使用時，地圖會向 Open-Meteo 傳送取樣座標網格。",
   "legal.privacy.pushTitle": "通知",
   "legal.privacy.push": "開啟通知後，duskline 會在伺服器上儲存所選地點與推播訂閱資訊 90 天，使用應用程式時續期。關閉通知會刪除該紀錄。"
 }

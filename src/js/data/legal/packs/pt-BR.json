@@ -28,7 +28,7 @@
   "legal.terms.p4": "Use o duskline de forma lícita e responsável. Não interfira no app, não sobrecarregue os serviços dos provedores nem confie nele onde uma fonte profissional ou oficial for necessária.",
   "legal.terms.h5": "Alterações",
   "legal.terms.p5": "Estes termos podem ser revisados conforme o app evolui. O uso contínuo após a data de vigência significa que você aceita os termos atualizados.",
-  "legal.privacy.map": "As solicitações de mapas enviam ao OpenFreeMap a área visível e o nível de zoom. Quando o mapa detalhado é carregado, o duskline também envia ao Open-Meteo uma grade amostrada de coordenadas dessa visualização. Mover o mapa solicita outra grade; mudar a camada ou o horário exibido usa os dados já carregados.",
+  "legal.privacy.map": "As solicitações de mapas enviam ao OpenFreeMap a área visível e o nível de zoom. As solicitações de blocos de previsão vão para o duskline e podem incluir a área visível, o nível de zoom, a camada e a hora da previsão. Para a qualidade do ar e quando os blocos de previsão estão indisponíveis, o mapa envia ao Open-Meteo uma grade de coordenadas amostradas.",
   "legal.privacy.pushTitle": "Notificações",
   "legal.privacy.push": "Ao ativar, duskline armazena locais e assinatura no servidor por 90 dias, renovados ao usar o app. Desativar remove o registro."
 }

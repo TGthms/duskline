@@ -28,7 +28,7 @@
   "legal.terms.p4": "Utilisez duskline de manière licite et responsable. N’interférez pas avec l’application, ne surchargez pas les services des fournisseurs et ne vous y fiez pas lorsqu’une source professionnelle ou officielle est requise.",
   "legal.terms.h5": "Modifications",
   "legal.terms.p5": "Ces conditions peuvent être révisées à mesure que l’application évolue. Continuer à l’utiliser après la date d’entrée en vigueur vaut acceptation des conditions mises à jour.",
-  "legal.privacy.map": "Les demandes de tuiles envoient à OpenFreeMap la zone visible et le niveau de zoom. Au chargement de la carte détaillée, duskline envoie aussi à Open-Meteo une grille échantillonnée de coordonnées pour cette vue. Déplacer la carte demande une nouvelle grille ; changer de couche ou d’heure utilise les données déjà chargées.",
+  "legal.privacy.map": "Les demandes de tuiles envoient à OpenFreeMap la zone visible et le niveau de zoom. Les demandes de tuiles de prévision sont envoyées à duskline et peuvent inclure la zone visible, le niveau de zoom, la couche et l’heure de prévision. Pour la qualité de l’air et lorsque les tuiles de prévision sont indisponibles, la carte envoie à Open-Meteo une grille de coordonnées échantillonnées.",
   "legal.privacy.pushTitle": "Notifications",
   "legal.privacy.push": "L’activation enregistre vos lieux et votre abonnement sur le serveur de duskline pendant 90 jours, renouvelés à l’utilisation. La désactivation supprime cet enregistrement."
 }

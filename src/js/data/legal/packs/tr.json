@@ -28,7 +28,7 @@
   "legal.terms.p4": "duskline’ı yasalara uygun ve sorumlu şekilde kullanın. Uygulamaya müdahale etmeyin, sağlayıcı hizmetlerini aşırı yüklemeyin ve profesyonel veya resmi bir kaynağın gerektiği yerde ona güvenmeyin.",
   "legal.terms.h5": "Değişiklikler",
   "legal.terms.p5": "Uygulama geliştikçe bu koşullar gözden geçirilebilir. Yürürlük tarihinden sonra kullanıma devam etmek, güncellenmiş koşulları kabul ettiğiniz anlamına gelir.",
-  "legal.privacy.map": "Harita döşemesi istekleri, görünür harita alanını ve yakınlaştırma düzeyini OpenFreeMap’e gönderir. Ayrıntılı harita yüklendiğinde duskline bu görünüm için örneklenmiş koordinat ızgarasını da Open-Meteo’ya gönderir. Haritayı taşımak yeni bir ızgara ister; katmanı veya saati değiştirmek zaten yüklenmiş verileri kullanır.",
+  "legal.privacy.map": "Harita döşemesi istekleri, görünür harita alanını ve yakınlaştırma düzeyini OpenFreeMap’e gönderir. Tahmin döşemesi istekleri duskline’a gönderilir ve görünür alanı, yakınlaştırma düzeyini, katmanı ve tahmin saatini içerebilir. Hava kalitesi için ve tahmin döşemeleri kullanılamadığında harita, örneklenmiş bir koordinat ızgarasını Open-Meteo’ya gönderir.",
   "legal.privacy.pushTitle": "Bildirimler",
   "legal.privacy.push": "Etkinleştirme, yerleri ve aboneliği duskline sunucusunda 90 gün saklar; uygulamayı kullanmak süreyi yeniler. Kapatmak kaydı siler."
 }

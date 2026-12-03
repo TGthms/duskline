@@ -28,7 +28,7 @@
   "legal.terms.p4": "Bruk duskline lovlig og ansvarlig. Ikke forstyrr appen, overbelast ikke leverandørenes tjenester, og ikke stol på den der en profesjonell eller offisiell kilde er påkrevd.",
   "legal.terms.h5": "Endringer",
   "legal.terms.p5": "Disse vilkårene kan revideres etter hvert som appen utvikles. Fortsatt bruk etter ikrafttredelsesdatoen betyr at du godtar de oppdaterte vilkårene.",
-  "legal.privacy.map": "Kartforespørsler sender det synlige kartområdet og zoomnivået til OpenFreeMap. Når det detaljerte kartet lastes inn, sender duskline også et utvalgt koordinatnett for visningen til Open-Meteo. Flyttes kartet, hentes et nytt nett; bytte av lag eller tidspunkt bruker allerede innlastede data.",
+  "legal.privacy.map": "Kartforespørsler sender det synlige kartområdet og zoomnivået til OpenFreeMap. Forespørsler om prognosefliser går til duskline og kan inneholde det synlige området, zoomnivået, laget og prognosetimen. For luftkvalitet og når prognosefliser ikke er tilgjengelige, sender kartet et rutenett med utvalgte koordinater til Open-Meteo.",
   "legal.privacy.pushTitle": "Varslinger",
   "legal.privacy.push": "Aktivering lagrer steder og abonnement på duskline-serveren i 90 dager, fornyet ved bruk. Deaktivering sletter oppføringen."
 }
