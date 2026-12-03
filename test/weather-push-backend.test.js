@@ -312,7 +312,7 @@ test('scheduler lease prevents overlapping polls; expired subscriptions and acti
   await poll(env, { fetcher: async () => Response.json({ features: [] }) });
   assert.equal(db.sqlite.prepare('SELECT count(*) n FROM push_subscriptions').get().n, 0);
 });
-test('alert bursts stay below the D1 Free query limit and preserve a rotating cursor', async () => {
+test('alert bursts stay below the D1 Free query limit and do not skip an unfinished subscription', async () => {
   const { db, p, s, env } = await setup();
   for (let i = 0; i < 55; i++)
     await s.save(
@@ -340,7 +340,41 @@ test('alert bursts stay below the D1 Free query limit and preserve a rotating cu
   const queries = db.queryCount - before;
   assert.ok(queries <= 50, 'queries: ' + queries);
   assert.ok(sends <= 5);
-  assert.ok(db.sqlite.prepare("SELECT cursor FROM push_scheduler WHERE name='poll'").get().cursor);
+  assert.equal(db.sqlite.prepare("SELECT cursor FROM push_scheduler WHERE name='poll'").get().cursor, '');
+});
+test('poll resumes a partially delivered subscription and reaches every subscriber once', async () => {
+  const { db, p, s, env } = await setup();
+  for (let i = 0; i < 11; i++) {
+    const target = endpoint + i;
+    await s.save(db, { endpoint: target, capability: token }, { endpoint: target, keys: {} },
+      [location], p.preferences());
+  }
+  const { poll } = await import('../workers/alert-poller/src/poll.js');
+  const rows = db.sqlite.prepare('SELECT endpoint FROM push_subscriptions ORDER BY id').all();
+  const busiest = rows[0].endpoint;
+  const warnings = Array.from({ length: 7 }, (_, i) => warning(String(i), { headline: 'Warning ' + i }));
+  // All subscriptions get all seven warnings. A burst can span both a
+  // subscription boundary and multiple polls within the same subscription.
+  const delivered = new Map();
+  const options = {
+    fetcher: async () => Response.json({ features: warnings }),
+    sender: async ({ endpoint: target }, message) => {
+      const tags = delivered.get(target) || new Set();
+      assert.ok(!tags.has(message.tag), 'a settled delivery was sent again');
+      tags.add(message.tag);
+      delivered.set(target, tags);
+      return 201;
+    },
+  };
+  assert.deepEqual(await poll(env, options), { checked: 0, failures: 0, deferred: true });
+  assert.equal(delivered.get(busiest).size, 5);
+  assert.equal(db.sqlite.prepare('SELECT count(*) n FROM push_subscriptions WHERE last_checked_at IS NOT NULL').get().n, 0);
+  for (let i = 0; i < 16; i++) {
+    const result = await poll(env, options);
+    assert.equal(result.failures, 0);
+  }
+  assert.equal(delivered.size, rows.length);
+  assert.ok([...delivered.values()].every(tags => tags.size === warnings.length));
 });
 test('VAPID health detects a mismatched keypair instead of advertising an active service', async () => {
   const { checkVapid } = await import('../functions/_lib/push/transport.js');

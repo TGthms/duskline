@@ -38,6 +38,8 @@ export async function poll(env, { now = Date.now(), fetcher = fetch, sender = se
   const budget = queryBudget(database, 43),
     db = budget.db;
   let sends = 0;
+  let deferred = false;
+  const exhausted = () => Date.now() - started > 40000 || budget.remaining() < 4;
   try {
     let rows = (
       await db
@@ -56,23 +58,47 @@ export async function poll(env, { now = Date.now(), fetcher = fetch, sender = se
           .all()
       ).results;
     }
-    for (const row of rows) {
-      if (Date.now() - started > 40000 || budget.remaining() < 4) break;
+    subscriptions: for (const row of rows) {
+      if (exhausted() || sends >= 5) {
+        deferred = true;
+        break;
+      }
       let error = '';
       try {
         const prefs = preferences(JSON.parse(row.preferences_json)),
           locations = places(JSON.parse(row.locations_json));
         let dead = false;
+        let settled;
         for (const place of locations) {
-          if (Date.now() - started > 40000) break;
+          if (exhausted()) {
+            deferred = true;
+            break subscriptions;
+          }
           const point = place.lat + ',' + place.lon;
           if (!grids.has(point)) grids.set(point, fetchAlerts(place, fetcher, now));
           const alerts = await grids.get(point);
           for (const alert of alerts) {
-            if (Date.now() - started > 40000 || budget.remaining() < 4 || sends >= 5) break;
-            if (!eligible(alert, prefs, now)) continue;
-            const key = await deliveryKey(alert, place, prefs),
-              lease = await claim(
+            if (!eligible(alert, prefs, now) || alert.expires - Date.now() < 1000) continue;
+            if (exhausted()) {
+              deferred = true;
+              break subscriptions;
+            }
+            // On resume, a single read skips settled deliveries even when a
+            // subscription has more active alerts than the per-run budget.
+            if (!settled) {
+              const result = await db.prepare(
+                `SELECT delivery_key FROM push_deliveries WHERE subscription_id=?
+                 AND (status='accepted' OR attempts>=5 OR lease_until>? OR next_attempt_at>?)`,
+              ).bind(row.id, now, now).all();
+              settled = new Set(result.results.map(delivery => delivery.delivery_key));
+            }
+            const key = await deliveryKey(alert, place, prefs);
+            if (settled.has(key)) continue;
+            if (sends >= 5) {
+              deferred = true;
+              break subscriptions;
+            }
+            const lease = await claim(
                 db,
                 row.id,
                 key,
@@ -106,9 +132,11 @@ export async function poll(env, { now = Date.now(), fetcher = fetch, sender = se
                 lease.attempts,
               );
               if (!accepted) error = 'push_' + status;
+              settled.add(key);
             } catch {
               await finish(db, row.id, key, 'failed', 'transport_error', lease.attempts);
               error = 'transport_error';
+              settled.add(key);
             }
           }
           if (dead) break;
@@ -143,6 +171,6 @@ export async function poll(env, { now = Date.now(), fetcher = fetch, sender = se
       .bind(cursor)
       .run();
   }
-  console.log('push_poll_complete', { checked: count, failures });
-  return { checked: count, failures };
+  console.log('push_poll_complete', { checked: count, failures, deferred });
+  return { checked: count, failures, deferred };
 }

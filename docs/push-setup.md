@@ -57,7 +57,7 @@ The implementation:
 - uses indexed expiry cleanup and deletes expired endpoints and their delivery records together;
 - expires subscriptions after 90 days without app renewal; delivery activity after seven days; temporary rate-limit buckets after at most two hours.
 
-The one-minute cron is a polling interval, not a delivery guarantee. Larger subscriber populations or alert bursts can take multiple rounds. Monitor `push_poll_complete`, D1 daily row usage, Worker CPU/errors, and the age of `last_checked_at`; reduce unnecessary retained subscriptions or reconsider capacity before saturation. Do not silently raise these bounds or promise emergency-grade delivery to fit the free tier. No automatic paid upgrade is configured.
+The one-minute cron is a polling interval, not a delivery guarantee. Larger subscriber populations or alert bursts can take multiple rounds. A poll that runs out of budget reports `deferred: true` and the next poll resumes at the first unfinished subscription. Monitor `push_poll_complete`, D1 daily row usage, Worker CPU/errors, and the age of `last_checked_at`; reduce unnecessary retained subscriptions or reconsider capacity before saturation. Do not silently raise these bounds or promise emergency-grade delivery to fit the free tier. No automatic paid upgrade is configured.
 
 ## User behavior
 
