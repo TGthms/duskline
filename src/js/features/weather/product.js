@@ -6,6 +6,32 @@
   W.factories.product = function (deps) {
     const {t, escapeHtml: esc, cityKey, cache, fmtTemp, condLabel} = deps;
     const home = document.getElementById('weatherHome');
+    const cityPicker = document.getElementById('weatherGreetingPlace');
+    const greeting = cityPicker?.parentElement;
+    const enrollment = document.getElementById('weatherPushEnroll');
+    const statusRow = document.querySelector('.weather-status-row');
+    const compactScreen = global.matchMedia('(max-width: 640px) and (min-height: 500px)');
+    function placePrimaryControls(restoreFocus) {
+      if (!home || !cityPicker || !greeting || !statusRow || !enrollment) return;
+      const slot = !home.hidden && compactScreen.matches && home.querySelector('.weather-home-city-heading');
+      const active = restoreFocus || document.activeElement;
+      const pickerHost = slot || greeting;
+      // Move the existing controls so their state and tab order follow the layout.
+      if (cityPicker.parentElement !== pickerHost) pickerHost.append(cityPicker);
+      const enrollmentSlot = slot && home.querySelector('.weather-home-enrollment');
+      if (enrollmentSlot) {
+        if (enrollment.parentElement !== enrollmentSlot) enrollmentSlot.append(enrollment);
+      } else if (statusRow.nextElementSibling !== enrollment) statusRow.after(enrollment);
+      if (slot) {
+        if (home.nextElementSibling !== statusRow) statusRow.before(home);
+      } else if (enrollment.nextElementSibling !== home) enrollment.after(home);
+      greeting.classList.toggle('weather-greeting-in-forecast', !!slot);
+      if (active && active !== document.activeElement
+          && (active === cityPicker || home.contains(active) || enrollment.contains(active))) {
+        active.focus({ preventScroll: true });
+      }
+    }
+    compactScreen.addEventListener('change', () => placePrimaryControls());
     const controls = document.getElementById('weatherDiscovery');
     const region = document.getElementById('weatherRegion');
     const sort = document.getElementById('weatherSort');
@@ -34,7 +60,9 @@
       if (!home) return;
       const city = selectedCity();
       home.hidden = !personal || !city;
-      if (home.hidden) { deps.alertsMarkup(null); return; }
+      if (home.hidden) { placePrimaryControls(); deps.alertsMarkup(null); return; }
+      const active = document.activeElement;
+      const restoreControlFocus = active === cityPicker || enrollment?.contains(active) ? active : null;
       const previousStrip = home.querySelector('.weather-hourly');
       const samePlace = home.dataset.cityKey === cityKey(city);
       const previousScroll = samePlace && previousStrip ? previousStrip.scrollLeft : 0;
@@ -43,20 +71,22 @@
       const previousDayFocus = samePlace && home.contains(document.activeElement) && document.activeElement.dataset.dayDate;
       home.dataset.cityKey = cityKey(city);
       const pack = cache.get(cityKey(city));
+      const cityHeading = `<div class="weather-home-city-heading"><h3>${esc(deps.cityName(city))}</h3></div>`;
       if (!pack || !pack.weather) {
-        const stateKey = cityKey(city)+'|'+(pack && pack.error ? 'error' : 'pending')+'|'+t('weather.error','Could not load weather data.')+'|'+t('weather.retry','Retry')+'|'+t('weather.loadingForecast','Loading forecast…');
-        if (paintedMarkup === stateKey) return;
+        const stateKey = cityKey(city)+'|'+cityHeading+'|'+(pack && pack.error ? 'error' : 'pending')+'|'+t('weather.error','Could not load weather data.')+'|'+t('weather.retry','Retry')+'|'+t('weather.loadingForecast','Loading forecast…');
+        if (paintedMarkup === stateKey) { placePrimaryControls(); return; }
         paintedMarkup = stateKey;
         home.style.removeProperty('--wx-sky-1');
         home.style.removeProperty('--wx-sky-2');
         home.dataset.weatherPalette = pack && pack.error ? 'unavailable' : 'pending';
         if (pack && pack.error) {
-          home.innerHTML = `<div role="status" class="weather-hourly-loading"><span>${esc(t('weather.error','Could not load weather data.'))}</span><button type="button" data-home-retry>${esc(t('weather.retry','Retry'))}</button></div>`;
+          home.innerHTML = cityHeading + `<div role="status" class="weather-hourly-loading"><span>${esc(t('weather.error','Could not load weather data.'))}</span><button type="button" data-home-retry>${esc(t('weather.retry','Retry'))}</button></div>`;
           home.querySelector('[data-home-retry]').addEventListener('click', function () {
             cache.set(cityKey(city), {city:city,pending:true}); render();
             deps.enrich(city).then(render).catch(function () { cache.set(cityKey(city), {city:city,error:true}); render(); });
           });
-        } else home.innerHTML = `<div class="weather-home-skeleton" aria-hidden="true"><div class="weather-home-skeleton-header"><span></span><span></span></div></div><div role="status" class="weather-hourly-loading"><span class="loader" aria-hidden="true"></span><span>${esc(t('weather.loadingForecast','Loading forecast…'))}</span></div><div class="weather-home-skeleton-days" aria-hidden="true">${Array.from({length:5},()=>'<span></span>').join('')}</div>`;
+        } else home.innerHTML = cityHeading + `<div class="weather-home-skeleton" aria-hidden="true"><div class="weather-home-skeleton-header"><span></span><span></span></div></div><div role="status" class="weather-hourly-loading"><span class="loader" aria-hidden="true"></span><span>${esc(t('weather.loadingForecast','Loading forecast…'))}</span></div><div class="weather-home-skeleton-days" aria-hidden="true">${Array.from({length:5},()=>'<span></span>').join('')}</div>`;
+        placePrimaryControls(restoreControlFocus);
         return;
       }
       const current = pack.weather.current;
@@ -78,6 +108,7 @@
       const previewCount=(daily.match(/data-day-date=/g) || []).length;
       const waitingHours=pack.needsEnrich && !pack.stored && !pack.enrichmentError;
       const markup = `
+        ${cityHeading}
         <div class="weather-home-current">
           <div class="weather-home-reading"><h3>${esc(deps.cityName(city))}</h3><span class="weather-home-temperature">${esc(fmtTemp(current.temperature_2m))}</span><p class="weather-home-feels">${esc(t('weather.feelsLike','Feels like'))} ${esc(fmtTemp(current.apparent_temperature))}</p></div>
           <div class="weather-home-description">
@@ -88,6 +119,7 @@
         </div>
         ${deps.alertsMarkup(pack)}
         ${plan ? `<div class="weather-home-insight weather-home-plan">${plan}</div>` : insight ? `<p class="weather-home-insight">${esc(insight)}</p>` : ''}
+        <div class="weather-home-enrollment"></div>
         <div class="weather-home-outlook"><div class="weather-home-hours">
           <span class="weather-home-caption">${esc(pack.stored ? t('weather.savedHourlyForecast', 'Saved hourly forecast') : t('weather.nextHours', 'Next hours'))}</span>
           <div class="weather-hourly" tabindex="0" role="group" aria-label="${esc(pack.stored ? t('weather.savedHourlyForecast', 'Saved hourly forecast') : t('weather.nextHours', 'Next hours'))}">${hours || `<div class="weather-hourly-loading">${waitingHours ? '<span class="loader" aria-hidden="true"></span>' : ''}<span>${esc(!waitingHours ? t('weather.hourlyUnavailable','Hourly forecast unavailable') : t('weather.loadingForecast','Loading forecast…'))}</span></div>`}</div>
@@ -95,9 +127,10 @@
         ${daily ? `<div class="weather-home-daily"><span class="weather-home-caption">${esc(previewCount ? t('weather.dailyN','{n}-Day Forecast').replace('{n}',String(previewCount)) : t('weather.daily','10-Day Forecast'))}</span>${previewCount ? daily : '<p>'+esc(t('weather.unavailable','Unavailable'))+'</p>'}</div>` : ''}</div>
         <div class="weather-home-meta"><small>${esc(deps.updated(pack))}</small><div class="weather-home-actions"><button type="button" data-home-open>${esc(t('weather.viewForecast','View forecast'))}</button></div></div>`;
       const paintKey = cityKey(city)+'|'+markup;
-      if (paintedMarkup === paintKey) return;
+      if (paintedMarkup === paintKey) { placePrimaryControls(); return; }
       paintedMarkup = paintKey;
       home.innerHTML = markup;
+      placePrimaryControls(restoreControlFocus);
       home.querySelectorAll('[data-home-hour]').forEach(function (button) {
         button.addEventListener('click',function () { const i=Number(button.dataset.homeHour); deps.openDay(selectedCity(),deps.dateKey(times[i],pack),i); });
       });

@@ -90,7 +90,13 @@ test('phone navigation stays reachable and Settings owns the language picker @co
   const nav=page.locator('.weather-toolbar-actions');await expect(nav).toBeVisible();
   await expect(page.locator('#weatherMobileNav')).toHaveCount(0);
   await page.screenshot({path:testInfo.outputPath('phone-home.png'),fullPage:true});
-  expect((await page.locator('#weatherHome').boundingBox()).y).toBeLessThan(360);
+  expect((await page.locator('#weatherHome').boundingBox()).y).toBeLessThan(240);
+  const picker = page.locator('#weatherHome #weatherGreetingPlace');
+  await picker.focus();
+  await picker.press('Enter');
+  await expect(page.locator('#weatherSheet')).toContainText('Primary city');
+  await page.locator('#weatherSheetClose').click();
+  await expect(picker).toBeFocused();
   await expect(page.locator('#dusklineLanguage')).toBeHidden();
   await page.locator('#weatherUnitsBtn').click();await expect(page.locator('#main')).toHaveJSProperty('inert',true);
   await page.locator('[data-shell-language]').selectOption('he');await expect(page.locator('html')).toHaveAttribute('dir','rtl');

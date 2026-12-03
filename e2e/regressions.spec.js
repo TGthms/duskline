@@ -1408,6 +1408,7 @@ test('a forecast response between pointer-down and pointer-up does not drop the 
 
 
 test('primary forecast failure stops loading and can be retried', async ({page}) => {
+  await page.setViewportSize({width:320,height:568});
   await page.addInitScript(() => {
     localStorage.setItem('duskline-weather-mode','my-sky');
     localStorage.setItem('duskline-weather-greeting-city',JSON.stringify({name:'Boston',lat:42.36,lon:-71.06,country:'United States',country_code:'US'}));
@@ -1418,6 +1419,9 @@ test('primary forecast failure stops loading and can be retried', async ({page})
   await page.goto('/');
   await expect(page.locator('#weatherHome [data-home-retry]')).toBeVisible();
   await expect(page.locator('#weatherHome .loader')).toHaveCount(0);
+  const home = page.locator('#weatherHome');
+  const top = (await home.boundingBox()).y;
+  await expect(home.locator('#weatherGreetingPlace')).toBeVisible();
   // Finish the initial failing provider cycle before restoring its responses;
   // otherwise an in-flight fallback can recover before Retry is clicked.
   await expect(page.locator('#weatherRefresh')).not.toHaveClass(/is-busy/);
@@ -1425,6 +1429,7 @@ test('primary forecast failure stops loading and can be retried', async ({page})
   await page.locator('[data-home-retry]').click();
   await expect(page.locator('#weatherHome .weather-home-temperature')).toBeVisible();
   await expect(page.locator('#weatherHome .weather-home-temperature')).not.toHaveText('—');
+  expect((await home.boundingBox()).y).toBeCloseTo(top, 0);
 });
 
 
