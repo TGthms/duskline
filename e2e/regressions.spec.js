@@ -179,6 +179,27 @@ test('a deep link opens a complete detail immediately @core', async ({ page }) =
   await expect(page.locator('.weather-daily-row')).toHaveCount(10);
 });
 
+test('hourly forecast starts at the new hour and distinguishes missing conditions from clear sky', async ({ page }) => {
+  const now = Date.parse('2026-11-18T19:00:00Z');
+  await page.clock.setFixedTime(now);
+  await stubWeather(page);
+  await page.route('https://api.open-meteo.com/**', async route => {
+    const params = new URL(route.request().url()).searchParams;
+    if (params.get('latitude') !== '48.85') return route.fallback();
+    const forecast = body(false, now, 0);
+    forecast.hourly.weather_code[12] = null;
+    forecast.hourly.weather_code[13] = 0;
+    return route.fulfill({ json: forecast });
+  });
+  await page.goto('/?lat=48.85&lon=2.35&name=Paris&country_code=FR');
+  const hours = page.locator('#weatherModules .weather-hourly-item');
+  await expect(hours.first()).toHaveAttribute('data-hour-at', String(now));
+  await expect(hours.first().locator('div').first()).toHaveText('Now');
+  await expect(hours.first()).toHaveAttribute('aria-label', /Unavailable/);
+  await expect(hours.first().locator('use')).toHaveAttribute('href', '#lucide-minus');
+  await expect(hours.nth(1)).toHaveAttribute('aria-label', /Clear/);
+});
+
 test('a manual refresh marks the shell busy and clears it again', async ({ page }) => {
   await stubWeather(page, null);
   await page.goto('/');

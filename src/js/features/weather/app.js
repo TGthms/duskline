@@ -775,13 +775,8 @@
     const arr = hourly && hourly[field];
     if (!times.length || !arr) return null;
     const now = Date.now();
-    let idx = 0;
-    let found = false;
-    for (let i = 0; i < times.length; i++) {
-      const ms = stampToMs(times[i], timeZone);
-      if (Number.isFinite(ms) && ms >= now - 3600000) { idx = i; found = true; break; }
-    }
-    if (!found) return null;
+    const idx = hourlyStartIndex(times, timeZone, now);
+    if (idx < 0 || stampToMs(times[idx], timeZone) > now) return null;
     const v = arr[idx];
     return v != null && Number.isFinite(Number(v)) ? Number(v) : null;
   }
@@ -924,11 +919,9 @@
     if (kind === 'pressure') {
       const times = hourly.time || [];
       const values = hourly.surface_pressure || [];
-      let index = -1;
-      for (let i = 0; i < times.length; i++) {
-        const at = stampToMs(times[i], timeZone);
-        if (Number.isFinite(at) && at >= Date.now() - 3600000) { index = i; break; }
-      }
+      const now = Date.now();
+      const index = hourlyStartIndex(times, timeZone, now);
+      if (index >= 0 && stampToMs(times[index], timeZone) > now) return '';
       if (index < 3 || values[index] == null || values[index - 3] == null) return '';
       const change = Number(values[index]) - Number(values[index - 3]);
       if (!Number.isFinite(change)) return '';
@@ -954,6 +947,11 @@
     }
     const t = new Date(s).getTime();
     return Number.isFinite(t) ? t : NaN;
+  }
+
+  function hourlyStartIndex(times, timeZone, now) {
+    // Samples cover a half-open hour. At the boundary the prior sample expires.
+    return times.findIndex(time => stampToMs(time, timeZone) > now - 3600000);
   }
 
   function wallHour(iso, timeZone) {
@@ -1286,9 +1284,10 @@
   }
 
   function condLabel(code) {
+    if (code == null || code === '' || !WMO[code]) return t('weather.unavailable', 'Unavailable');
     const packed = t('weather.wmo.' + code, '');
     if (packed && packed !== 'weather.wmo.' + code) return packed;
-    const row = WMO[code] || WMO[3];
+    const row = WMO[code];
     const L = lang();
     // Keep reviewed, detailed labels where the locale pack has one. For the
     // remaining locales, use the fully localized condition vocabulary shared
@@ -1330,7 +1329,7 @@
 
   function condIcon(code, night, cls) {
     const c = cls || 'weather-row-icon';
-    if(code == null || code === '' || !Number.isFinite(Number(code))) return weatherIcon('cloud',c);
+    if (code == null || code === '' || !WMO[code]) return weatherIcon('minus', c);
     if (code >= 95) return weatherIcon('cloud.bolt', c);
     if (code >= 71 && code < 80) return weatherIcon('cloud.snow', c);
     if (code >= 85 && code < 90) return weatherIcon('cloud.snow', c);
@@ -1559,6 +1558,7 @@
     updated: function (pack) { return [rowUpdatedLabel(pack), locationLocatedLabel(pack.city)].filter(Boolean).join(' · '); }, insight: detailWeatherInsight, night: isNightForPack,
     range: function (pack) { return dayHiLo(pack.weather.daily || {}, dailyTodayIndex(pack.weather.daily || {},cityTimeZone(pack,pack.city)),pack.weather.current.temperature_2m); },
     stamp: function (time, pack) { return stampToMs(time, cityTimeZone(pack,pack.city)); },
+    hourlyStart: function (times, pack) { return hourlyStartIndex(times, cityTimeZone(pack,pack.city), Date.now()); },
     clock: function (time, pack) { return formatClock(time, cityTimeZone(pack,pack.city)); },
     shortClock: function (time,pack) { const zone = cityTimeZone(pack,pack.city); try { return new Intl.DateTimeFormat(localeTag(),{hour:'numeric',timeZone:zone}).format(new Date(stampToMs(time,zone))); } catch (error) { return formatClock(time,zone); } },
     palette: function (element, pack) {
@@ -3249,12 +3249,8 @@
         const hp = hourly.surface_pressure || [];
         const tz = cityTimeZone(pack, c);
         const now = Date.now();
-        let idx = 0;
-        for (let i = 0; i < ht.length; i++) {
-          const ms = stampToMs(ht[i], tz);
-          if (Number.isFinite(ms) && ms >= now - 3600000) { idx = i; break; }
-        }
-        if (idx >= 3 && hp[idx] != null && hp[idx - 3] != null) {
+        const idx = hourlyStartIndex(ht, tz, now);
+        if (idx >= 3 && stampToMs(ht[idx], tz) <= now && hp[idx] != null && hp[idx - 3] != null) {
           const d = hp[idx] - hp[idx - 3];
           if (d > 0.8) trend = t('weather.pressureRising', 'Rising');
           else if (d < -0.8) trend = t('weather.pressureFalling', 'Falling');
@@ -3291,11 +3287,8 @@
     const times = hourly.time || [];
     const stripTz = cityTimeZone(pack, c);
     const nowMs = Date.now();
-    let start = times.length;
-    for (let i = 0; i < times.length; i++) {
-      const ms = stampToMs(times[i], stripTz);
-      if (Number.isFinite(ms) && ms >= nowMs - 3600000) { start = i; break; }
-    }
+    const firstHour = hourlyStartIndex(times, stripTz, nowMs);
+    const start = firstHour < 0 ? times.length : firstHour;
     for (let i = start; i < Math.min(start + 24, times.length); i++) {
       let lab = '';
       if (isBareWallClock(times[i])) {
@@ -3312,12 +3305,12 @@
         } catch (e) { lab = ''; }
       }
       const code = hourly.weather_code && hourly.weather_code[i];
-      const h = wallHour(times[i], stripTz);
+      const stamp = stampToMs(times[i], stripTz);
       const pop = hourly.precipitation_probability && hourly.precipitation_probability[i];
       const hourLabel = [formatClock(times[i], stripTz),condLabel(code),fmtTemp(hourly.temperature_2m && hourly.temperature_2m[i]),pop == null ? '' : Math.round(pop)+'%'].filter(Boolean).join(', ');
-      hourlyHtml += `<button type="button" class="weather-hourly-item" data-hour-index="${i}" data-hour-at="${stampToMs(times[i],stripTz)}" aria-label="${escapeHtml(hourLabel)}">
-        <div>${escapeHtml(i === start && !pack.stored ? t('weather.now', 'Now') : lab)}</div>
-        <div class="ic">${condIcon(code == null ? 0 : code, isNightForPack(pack, times[i]))}</div>
+      hourlyHtml += `<button type="button" class="weather-hourly-item" data-hour-index="${i}" data-hour-at="${stamp}" aria-label="${escapeHtml(hourLabel)}">
+        <div>${escapeHtml(i === start && !pack.stored && stamp <= nowMs ? t('weather.now', 'Now') : lab)}</div>
+        <div class="ic">${condIcon(code, isNightForPack(pack, times[i]))}</div>
         <div class="t">${fmtTemp(hourly.temperature_2m && hourly.temperature_2m[i])}</div>
         ${pop != null ? `<div class="p">${Math.round(pop)}%</div>` : ''}
       </button>`;

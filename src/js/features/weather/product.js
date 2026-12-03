@@ -65,7 +65,7 @@
       const hourly = pack.weather.hourly || {};
       let hours = '';
       const times = hourly.time || [];
-      const foundHour = times.findIndex(time => deps.stamp(time, pack) >= Date.now() - 3600000);
+      const foundHour = deps.hourlyStart(times, pack);
       const start = foundHour < 0 ? times.length : foundHour;
       for (let i = start; i < Math.min(start+8,times.length); i++) {
         const probability = (hourly.precipitation_probability || [])[i];
