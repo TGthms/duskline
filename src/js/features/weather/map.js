@@ -894,13 +894,25 @@
         }).format(stamp);
       } catch (e) { return stamp.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }); }
     }
+    function frameTimeLabel(iso, currentHour) {
+      if (!iso) return '';
+      const local = formatLocalTime(iso);
+      const prefix = iso === currentHour ? t('weather.now', 'Now') + ' · ' : '';
+      return prefix + formatTime(iso) + (local ? ' · ' + local : '');
+    }
     function updateTimeOutput(grid) {
-      if (!timeOutput || !grid || !grid.times || !grid.times.length) return;
-      var stampIndex = Math.min(grid.times.length - 1, grid.baseIndex + selectedOffset);
-      var iso = grid.times[stampIndex];
-      var local = formatLocalTime(iso);
-      var prefix = selectedOffset === 0 ? t('weather.now', 'Now') + ' · ' : '';
-      timeOutput.textContent = prefix + formatTime(iso) + (local ? ' · ' + local : '');
+      if (!grid || !grid.times?.length) return;
+      const currentHour = grid.times[grid.baseIndex];
+      const selectedHour = grid.times[Math.min(grid.times.length - 1, grid.baseIndex + selectedOffset)];
+      if (timeInput) timeInput.setAttribute('aria-valuetext', frameTimeLabel(selectedHour, currentHour));
+      const displayedHour = grid === modelTimeline
+        ? modelFrame && modelFrame.layer === selectedLayer && isoTileHour(modelFrame.stamp)
+        : selectedHour;
+      if (timeOutput) timeOutput.textContent = frameTimeLabel(displayedHour, currentHour);
+    }
+    function showModelLoading() {
+      const hour = modelTimeline.times[modelTimeline.baseIndex + selectedOffset];
+      setStatus(t('weather.mapLoadingWeather', 'Loading nearby forecast…') + ' · ' + formatTime(hour), true, true);
     }
     function syncTimeControl(grid) {
       if (!timeInput) return;
@@ -1203,11 +1215,12 @@
         modelFrame = null;
         removeModelFrame(shown);
       }
+      updateTimeOutput(modelTimeline);
       const id = 'duskline-model-' + (++modelSerial);
       const uri = modelTileBase(key) + '{z}/{x}/{y}.webp';
       const pending = { id, key, run:catalog.run, stamp:frame, layer:selectedLayer, tiles:new Set() };
       pendingModelFrame = pending;
-      setStatus(t('weather.mapLoadingWeather', 'Loading nearby forecast…'), true, true);
+      showModelLoading();
       setBusy(true);
       pending.timeout = setTimeout(() => useGridFallback(pending), 14000);
       try {
@@ -1647,6 +1660,7 @@
           instance.setPaintProperty(pending.id, 'raster-opacity', pending.layer === 'precipitation' ? 0.9 : 0.83);
           if (pending.arrows && instance.getLayer(pending.arrows)) instance.setPaintProperty(pending.arrows, 'icon-opacity', 0.75);
           removeModelFrame(shown);
+          updateTimeOutput(modelTimeline);
           scheduleModelWarmup(pending);
           if (rendererReady) { setStatus('', false); setBusy(false); }
         });
@@ -1785,7 +1799,7 @@
         discardPendingModelFrame();
         cancelModelWarmup();
         clearTimeout(modelTimer);
-        setStatus(t('weather.mapLoadingWeather', 'Loading nearby forecast…'), true, true);
+        showModelLoading();
         modelTimer = setTimeout(showModelFrame, 120);
       } else if (activeGrid) {
         updateTimeOutput(activeGrid);

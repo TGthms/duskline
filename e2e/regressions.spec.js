@@ -1843,7 +1843,9 @@ test('cached model map selects the matching forecast frame and distinguishes amo
     }
   });
   await expect.poll(() => modelRequests.some(url => url.includes('/2026111910/precipitation/'))).toBe(true);
-  await expect(page.locator('#weatherMapTimeOutput')).toContainText(/10:00.*UTC/);
+  await expect(page.locator('#weatherMapTimeOutput')).toContainText(/0?7:00.*UTC/);
+  await expect(time).toHaveAttribute('aria-valuetext', /10:00.*UTC/);
+  await expect(status).toContainText(/10:00.*UTC/);
   expect(modelRequests.some(url => url.includes('/2026111909/precipitation/'))).toBe(false);
   expect(modelRequests.some(url => url.includes('/2026111911/precipitation/'))).toBe(false);
   const visiblePrecipitationFrame = () => page.evaluate(() => {
@@ -1854,6 +1856,7 @@ test('cached model map selects the matching forecast frame and distinguishes amo
   expect(await visiblePrecipitationFrame()).toEqual(['2026111907']);
   releaseReplacement();
   await expect(status).toBeHidden();
+  await expect(page.locator('#weatherMapTimeOutput')).toContainText(/10:00.*UTC/);
   expect(await visiblePrecipitationFrame()).toEqual(['2026111910']);
   await expect.poll(() => modelRequests.filter(url => url.includes('/2026111911/precipitation/')).length).toBeGreaterThan(0);
   expect(modelRequests.filter(url => url.includes('/2026111911/precipitation/')).length).toBeLessThanOrEqual(4);

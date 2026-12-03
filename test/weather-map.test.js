@@ -192,9 +192,6 @@ test('weather map has responsive footer, loading, and long-press action surfaces
   assert.match(css, /max-width: 520px/);
   assert.match(css, /weather-map-status\[data-loading="true"\]::before/);
   assert.match(map, /setTimeout\(function \(\) \{[\s\S]{0,180}showContextMenu\(x, y\)/);
-  assert.match(map, /function updateTimeOutput\(grid\)/);
-  assert.match(map, /var local = formatLocalTime\(iso\)/);
-  assert.match(map, /prefix \+ formatTime\(iso\)/);
 });
 
 test('map actions, local-time labels, and day ranges are translated in every locale', () => {
