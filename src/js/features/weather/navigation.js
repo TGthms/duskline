@@ -11,26 +11,32 @@
     const rootUrl = new URL(location.href);
     ['city', 'dest', 'lat', 'lon', 'name', 'admin1', 'tz', 'country', 'country_code', 'cc','alert','alert_until','alert_event'].forEach(key => rootUrl.searchParams.delete(key));
     function state() { return history.state && history.state.duskline || {city: null, sheet: null}; }
-    function urlFor(city) {
+    function urlFor(city, warning) {
       const url = new URL(rootUrl);
       if (city) {
         ['lat', 'lon', 'name', 'admin1', 'tz', 'country', 'country_code'].forEach(key => {
           if (city[key] != null && city[key] !== '') url.searchParams.set(key, city[key]);
         });
+        if (warning?.id) {
+          url.searchParams.set('alert', warning.id);
+          if (warning.event) url.searchParams.set('alert_event', warning.event);
+          if (warning.until) url.searchParams.set('alert_until', warning.until);
+        }
       }
       return url;
     }
     function push(next, replace) {
       if (applying) return;
-      history[replace ? 'replaceState' : 'pushState']({duskline: next}, '', urlFor(next.city));
+      history[replace ? 'replaceState' : 'pushState']({duskline: next}, '', urlFor(next.city, next.warning));
     }
-    function detail(city) {
+    function detail(city, warning) {
       if (applying) return;
       const current = state();
       if (current.city && deps.sameCity(current.city, city)) return;
-      const initialLink = !history.state && (location.search.includes('city=') || location.search.includes('lat='));
+      const params = new URLSearchParams(location.search);
+      const initialLink = !history.state && ['city', 'dest', 'lat'].some(key => params.has(key));
       if (initialLink) history.replaceState({duskline: {city: null, sheet: null}}, '', rootUrl);
-      push({city: city, sheet: null});
+      push({city, sheet: null, ...(warning ? { warning } : {})});
     }
     function sheet(kind, options) {
       if (pendingClose) { deferredSheet = {kind: kind, options: options || {}}; return; }
@@ -92,7 +98,7 @@
       const sameContext = !next.city && !currentCity || next.city && currentCity && deps.sameCity(currentCity,next.city);
       if (deps.sheetOpen() && (!next.sheet || !sameContext)) deps.dismissSheet();
       if (!next.city) { if (currentCity) deps.dismissDetail({returnToMap:!!next.map}); }
-      else if (!currentCity || !deps.sameCity(currentCity,next.city)) deps.openCity(next.city);
+      else if (!currentCity || !deps.sameCity(currentCity,next.city)) deps.openCity(next.city, next.warning);
       if (next.sheet) deps.openSheet(next.sheet.kind, next.sheet.options);
       applying = false;
     });

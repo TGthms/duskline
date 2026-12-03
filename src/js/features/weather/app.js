@@ -1617,12 +1617,11 @@
     },
     sameCity: sameCity, dismissSheet: closeSheet, dismissDetail: closeDetail,
     currentCity: function () { return openCity && openCity.city; }, sheetOpen: function () { return sheetIntentOpen; },
-    openCity: function (city) {
+    openCity: function (city, warning) {
+      if (warning) { openDeepLinkFirst(city, warning); return; }
       const pack = cache.get(cityKey(city));
       if (pack && pack.weather) openDetail(pack);
-      else { openDetailLoading(city); dataApi.loadCity(city,null,{enrich:true}).then(function (fresh) {
-        if (fresh && fresh.weather && openCity && sameCity(openCity.city,city)) openDetail(fresh);
-      }).catch(function () { closeDetail(); }); }
+      else openDeepLinkFirst(city);
     },
     openSheet: function (kind, options) {
       if (kind === 'install') openInstallHelp();
@@ -3056,8 +3055,8 @@
 
   // The detail surface is useful before the background city queue completes.
   // Open it immediately, then replace this loading state with the fetched pack.
-  function openDetailLoading(city) {
-    if (navigationApi) navigationApi.detail(city);
+  function openDetailLoading(city, warning) {
+    if (navigationApi) navigationApi.detail(city, warning);
     if (!detailEl || !city) return;
     if (!isDetailShowingOrOpening()) {
       detailReturnFocus = document.activeElement;
@@ -5708,31 +5707,49 @@
     return null;
   }
 
-  /** Fetch only the query city and open detail — do not wait for majors. */
-  async function openDeepLinkFirst(city) {
-    if (!city) return false;
-    const alertQuery=new URLSearchParams(location.search),alertId=alertQuery.get('alert'),alertEvent=alertQuery.get('alert_event');
+  async function openDeepLinkFirst(city, warning) {
+    openDetailLoading(city, warning);
+    const loading = openCity;
+    let pack;
     try {
-      var pack = await dataApi.loadCity(city, null, { enrich: true, forceFetch: true });
-      if (!pack || !pack.weather) return false;
-      cache.set(cityKey(city), pack);
-      listPaintLocked = false;
-      try { clearWeatherSkeleton(); } catch (e) { /* ignore */ }
-      const alertCheck=alertId?alertsApi.ensureAlerts(pack,{force:true,retryFailed:true}):null;
-      openDetail(pack);
-      if(alertId)Promise.resolve(alertCheck).then(function () {
-        if(!openCity || !sameCity(openCity.city,city))return;
-        openDetail(cache.get(cityKey(city)) || pack);
-        const matches=pack.alerts && (pack.alerts.find(alert=>alert.id===alertId) || pack.alerts.find(alert=>alertEvent && alert.event===alertEvent));
-        if(matches && openCity && sameCity(openCity.city,city)){
-          alertsApi.restoreOpenAlertTitles([matches.event]);
-          requestAnimationFrame(()=>{if(!openCity || !sameCity(openCity.city,city))return;const target=detailMods.querySelector('.weather-alert.is-open');if(target)target.scrollIntoView({block:'center',behavior:motionFull()?'smooth':'auto'});});
-        }else notify(pack.alertsError?t('weather.push.providerError','The last check failed. Retrying automatically.'):t('weather.push.expired','This warning is no longer active. Showing current alerts.'));
-      }).catch(function () { console.warn('weather_notification_navigation_failed'); });
+      pack = await dataApi.loadCity(city, null, { enrich: true, forceFetch: true });
+    } catch (error) { pack = cache.get(cityKey(city)); }
+    if (openCity !== loading) return false;
+    if (!pack?.weather) {
+      detailMods.innerHTML = `<div class="weather-detail-loading-panel">
+        <div role="alert">${warning?.event ? `<p>${escapeHtml(warning.event)}</p>` : ''}
+          <p>${escapeHtml(t('weather.error', 'Could not load weather data.'))}</p>
+        </div>
+        <button type="button" class="weather-btn" data-link-retry>${escapeHtml(t('weather.retry', 'Retry'))}</button>
+      </div>`;
+      detailMods.querySelector('[data-link-retry]').addEventListener('click', () => openDeepLinkFirst(city, warning));
       return true;
-    } catch (e) {
-      return false;
     }
+    listPaintLocked = false;
+    clearWeatherSkeleton();
+    const alertCheck = warning?.id ? alertsApi.ensureAlerts(pack, { force: true, retryFailed: true }) : null;
+    openDetail(pack);
+    if (warning?.id) {
+      const stillShowingWarning = () => openCity && sameCity(openCity.city, city)
+        && history.state?.duskline?.warning?.id === warning.id;
+      Promise.resolve(alertCheck).then(function () {
+        if (!stillShowingWarning()) return;
+        const current = cache.get(cityKey(city)) || pack;
+        openDetail(current);
+        const match = current.alerts?.find(alert => alert.id === warning.id)
+          || current.alerts?.find(alert => warning.event && alert.event === warning.event);
+        if (match) {
+          alertsApi.restoreOpenAlertTitles([match.event]);
+          requestAnimationFrame(() => {
+            if (stillShowingWarning()) detailMods.querySelector('.weather-alert.is-open')?.scrollIntoView({
+              block: 'center', behavior: motionFull() ? 'smooth' : 'auto'
+            });
+          });
+        } else notify(current.alertsError ? t('weather.push.providerError', 'The last check failed. Retrying automatically.')
+          : t('weather.push.expired', 'This warning is no longer active. Showing current alerts.'));
+      }).catch(function () { console.warn('weather_notification_navigation_failed'); });
+    }
+    return true;
   }
 
   // Controllers now own input. Replay an early tap without making haptics its owner.
@@ -5770,7 +5787,9 @@
   refreshListsFromCache({ force: true, skipAmbient: true });
   var bootCity = cityFromQuery();
   if (bootCity) {
-    openDeepLinkFirst(bootCity).then(function (opened) {
+    const query = new URLSearchParams(location.search);
+    const warning = query.get('alert') ? { id: query.get('alert'), event: query.get('alert_event'), until: query.get('alert_until') } : null;
+    openDeepLinkFirst(bootCity, warning).then(function (opened) {
       bootPending=false;
       // List fills in behind detail. Do not force-refetch the city we just opened.
       refresh(opened ? false : true, {

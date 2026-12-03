@@ -179,6 +179,29 @@ test('a deep link opens a complete detail immediately @core', async ({ page }) =
   await expect(page.locator('.weather-daily-row')).toHaveCount(10);
 });
 
+test('a failed warning link keeps the city, warning and retry through reload', async ({ page }) => {
+  await stubWeather(page);
+  let unavailable = true;
+  await page.route('https://api.open-meteo.com/**', route => {
+    const latitude = new URL(route.request().url()).searchParams.get('latitude');
+    return unavailable && latitude === '48.85' ? route.fulfill({ status: 503 }) : route.fallback();
+  });
+  await page.goto('/?lat=48.85&lon=2.35&name=Paris&country_code=FR&alert=warning-id&alert_event=Flood%20Warning');
+  const detail = page.locator('#weatherDetail');
+  const retry = detail.getByRole('button', { name: 'Retry' });
+  await expect(detail.getByRole('heading', { name: 'Paris' })).toBeVisible();
+  await expect(detail.getByRole('alert')).toContainText('Flood Warning');
+  await expect(retry).toBeVisible();
+  await page.reload();
+  await expect(detail.getByRole('alert')).toContainText('Flood Warning');
+  unavailable = false;
+  await retry.click();
+  await expect(detail.locator('.weather-hourly-item').first()).toBeVisible();
+  await detail.getByRole('button', { name: 'Back to city list' }).click();
+  await expect(detail).toBeHidden();
+  await expect(page).not.toHaveURL(/alert=/);
+});
+
 test('hourly forecast starts at the new hour and distinguishes missing conditions from clear sky', async ({ page }) => {
   const now = Date.parse('2026-11-18T19:00:00Z');
   await page.clock.setFixedTime(now);
