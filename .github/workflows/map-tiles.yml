@@ -55,3 +55,6 @@ jobs:
               gh release delete "$tag" --cleanup-tag --yes
             fi
           done
+      - name: Verify public forecast coverage and current tiles
+        if: ${{ !cancelled() }}
+        run: python tools/weather-tiles/check_production.py
