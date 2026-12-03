@@ -322,7 +322,10 @@
       const notice=document.createElement('div');notice.className='weather-inline-notice';notice.setAttribute('role',kind === 'error' ? 'alert' : 'status');notice.textContent=message;
       if(undo) {
         const action=document.createElement('button');action.type='button';action.textContent=t('weather.undo','Undo');
-        action.addEventListener('click',function () {action.disabled=true;undo();notify(t('weather.notice.restored','Restored to My Sky'));});
+        action.addEventListener('click',function () {
+          action.disabled = true;
+          if (undo() !== false) notify(t('weather.notice.restored','Restored to My Sky'));
+        });
         notice.append(action);sheetBody.append(notice);action.focus({preventScroll:true});
       } else sheetBody.append(notice);
       return;
@@ -331,9 +334,7 @@
     if (undo) {
       const button = document.createElement('button'); button.type = 'button'; button.textContent = t('weather.undo', 'Undo');
       button.addEventListener('click', function () {
-        undo();
-        // Acknowledge the undo so the toast reflects the restored state.
-        notify(t('weather.notice.restored', 'Restored to My Sky'));
+        if (undo() !== false) notify(t('weather.notice.restored', 'Restored to My Sky'));
       });
       toastEl.append(button);
     }
@@ -620,15 +621,15 @@
           const index = favorites.findIndex(function (favorite) { return sameCity(favorite,city) && !favorite.country && (favorite.name === 'Pinned place' || /°/.test(favorite.admin1 || '') || /°/.test(favorite.name || '')); });
           if (index < 0 || city.name === favorites[index].name) return;
           favorites[index] = Object.assign({},favorites[index],city);
-          saveFavorites(favorites);
+          if (!saveFavorites(favorites, null)) return;
           nameCache.set(lang()+':'+cityKey(city),city.name);
           refreshListsFromCache({force:true,skipAmbient:true});
           if (mapApi) mapApi.updatePlaces(getMapPlaces());
         },
         onAddCity: function (city) {
           if (!city || isFavorite(city)) return false;
-          toggleFavorite(city);
-          if (!isFavorite(city)) return false;
+          let error = '';
+          if (!toggleFavorite(city, message => { error = message; })) return error || false;
           refreshListsFromCache({ force: true, skipAmbient: true });
           if (mapApi && mapApi.isOpen()) mapApi.updatePlaces(getMapPlaces());
           if (weatherMode === 'my-sky') mapMySkyRefreshPending = true;
@@ -988,21 +989,28 @@
         }));
     } catch (e) { return []; }
   }
-  function saveFavorites(list) {
-    try { localStorage.setItem(FAV_KEY, JSON.stringify(list)); } catch (e) {}
+  function reportFavoriteError(message) { notify(message, 'error'); }
+  function saveFavorites(list, onError = reportFavoriteError) {
+    try {
+      localStorage.setItem(FAV_KEY, JSON.stringify(list));
+    } catch (e) {
+      onError?.(t('weather.savedPlacesWriteFailed', 'Could not update saved places.'));
+      return false;
+    }
     if(pushApi)pushApi.placesChanged();
+    return true;
   }
   function isFavorite(c) {
     return loadFavorites().some((f) => sameCity(f, c));
   }
-  function toggleFavorite(c) {
+  function toggleFavorite(c, onError = reportFavoriteError) {
     let list = loadFavorites();
     const previous = list.slice();
     const previousPack = cache.get(cityKey(c));
     const removing = list.some((f) => sameCity(f, c));
     if (!removing && list.length >= 24) {
-      notify(t('weather.savedPlacesLimit', 'My Sky holds 24 saved places. Remove a place before adding another.'), 'error');
-      return list;
+      onError(t('weather.savedPlacesLimit', 'My Sky holds 24 saved places. Remove a place before adding another.'));
+      return false;
     }
     if (removing) {
       list = list.filter((f) => !sameCity(f, c));
@@ -1012,7 +1020,7 @@
         country: c.country || '', country_code: c.country_code || ''
       }, ...list.filter((f) => !sameCity(f, c))];
     }
-    saveFavorites(list);
+    if (!saveFavorites(list, onError)) return false;
     if (!removing) {
       const savedPack = cache.get(cityKey(c));
       if (!savedPack || !savedPack.weather || savedPack.stored || Date.now()-savedPack.fetchedAt >= REFRESH_MS) {
@@ -1023,10 +1031,15 @@
     }
     notify(t(removing ? 'weather.notice.removed' : 'weather.notice.added',
       removing ? 'Removed from My Sky' : 'Added to My Sky'), null, removing ? function () {
-      const current = loadFavorites().filter(city => !sameCity(city,c));
+      const current = loadFavorites();
+      if (current.some(city => sameCity(city, c))) return true;
+      if (current.length >= 24) {
+        notify(t('weather.savedPlacesLimit', 'My Sky holds 24 saved places. Remove a place before adding another.'), 'error');
+        return false;
+      }
       const index = previous.findIndex(city => sameCity(city,c));
       current.splice(Math.min(index,current.length),0,c);
-      saveFavorites(current);
+      if (!saveFavorites(current)) return false;
       if (previousPack) cache.set(cityKey(c),previousPack);
       refreshListsFromCache({force:true});
       if (openCity && sameCity(openCity.city,c)) syncDetailFav(c);
@@ -1035,7 +1048,7 @@
     const snapshot = removing ? savedSnapshotFor(c) : null;
     if (removing && !sameCity(c, myLocationCity) && !sameCity(c, selectedGreetingCity)
         && !(snapshot && snapshot.visited)) forgetSnapshotFor(c);
-    return list;
+    return true;
   }
 
   function getMapPlaces() {
@@ -4774,7 +4787,7 @@
       if (event.key === 'ArrowLeft' || event.key === 'Escape') { event.preventDefault(); searchEl.focus(); if (event.key === 'Escape') closeSuggest(); }
     });
     save.addEventListener('click', function () {
-      toggleFavorite(city);
+      if (!toggleFavorite(city)) return;
       syncSave();
       closeSuggest();
       searchEl.focus({preventScroll:true});
@@ -5030,8 +5043,10 @@
           button.innerHTML = weatherIcon(direction < 0 ? 'chevron-up' : 'chevron-down', 'weather-ui-icon');
           button.setAttribute('aria-label', t(direction < 0 ? 'weather.moveEarlier' : 'weather.moveLater', direction < 0 ? 'Move earlier' : 'Move later') + ': ' + displayCityName(city));
           button.addEventListener('click', function () {
-            [places[index],places[index+direction]] = [places[index+direction],places[index]];
-            saveFavorites(places); paintOrder(); refreshListsFromCache({force:true});
+            const reordered = places.slice();
+            [reordered[index],reordered[index+direction]] = [reordered[index+direction],reordered[index]];
+            if (!saveFavorites(reordered)) return;
+            paintOrder(); refreshListsFromCache({force:true});
             const next = order.querySelectorAll('.weather-place-order-row')[index+direction];
             if (next) next.querySelector('button:not(:disabled)')?.focus();
           });
@@ -5039,7 +5054,10 @@
         });
         const remove=document.createElement('button');remove.type='button';remove.innerHTML=weatherIcon('x','weather-ui-icon');
         remove.setAttribute('aria-label',t('weather.removeFromMySky','Remove from My Sky')+': '+displayCityName(city));
-        remove.addEventListener('click',function () {toggleFavorite(city);paintOrder();refreshListsFromCache({force:true});});
+        remove.addEventListener('click',function () {
+          if (!toggleFavorite(city)) return;
+          paintOrder(); refreshListsFromCache({force:true});
+        });
         row.append(remove);
         order.append(row);
       });
@@ -5299,7 +5317,7 @@
   if (detailFavBtn) {
     detailFavBtn.addEventListener('click', () => {
       if (!openCity || !openCity.city) return;
-      toggleFavorite(openCity.city);
+      if (!toggleFavorite(openCity.city)) return;
       syncDetailFav(openCity.city);
       refreshListsFromCache();
     });

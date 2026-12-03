@@ -3,6 +3,7 @@
 (function (global) {
   const rows = {
   "en": {
+    "weather.savedPlacesWriteFailed": "Could not update saved places.",
     "weather.undo": "Undo",
     "weather.greeting.saved": "{greeting} — saved forecast for {place}, checked {time}.",
     "weather.greeting.currentUnavailable": "{greeting} — current conditions are unavailable in {place}.",
@@ -41,6 +42,7 @@
     "weather.install": "Install duskline"
   },
   "es": {
+    "weather.savedPlacesWriteFailed": "No se pudieron actualizar los lugares guardados.",
     "weather.undo": "Deshacer",
     "weather.greeting.saved": "{greeting}. Previsión guardada de {place}, consultada {time}.",
     "weather.greeting.currentUnavailable": "{greeting}. Las condiciones actuales de {place} no están disponibles.",
@@ -79,6 +81,7 @@
     "weather.install": "Instalar duskline"
   },
   "fr": {
+    "weather.savedPlacesWriteFailed": "Impossible de mettre à jour les lieux enregistrés.",
     "weather.undo": "Annuler",
     "weather.greeting.saved": "{greeting} — prévisions enregistrées pour {place}, consultées {time}.",
     "weather.greeting.currentUnavailable": "{greeting} — les conditions actuelles à {place} sont indisponibles.",
@@ -117,6 +120,7 @@
     "weather.install": "Installer duskline"
   },
   "de": {
+    "weather.savedPlacesWriteFailed": "Gespeicherte Orte konnten nicht aktualisiert werden.",
     "weather.undo": "Rückgängig",
     "weather.greeting.saved": "{greeting} — gespeicherte Vorhersage für {place}, geprüft {time}.",
     "weather.greeting.currentUnavailable": "{greeting} — aktuelle Bedingungen in {place} sind nicht verfügbar.",
@@ -155,6 +159,7 @@
     "weather.install": "duskline installieren"
   },
   "it": {
+    "weather.savedPlacesWriteFailed": "Impossibile aggiornare i luoghi salvati.",
     "weather.undo": "Annulla",
     "weather.greeting.saved": "{greeting} — previsioni salvate per {place}, controllate {time}.",
     "weather.greeting.currentUnavailable": "{greeting} — condizioni attuali non disponibili a {place}.",
@@ -193,6 +198,7 @@
     "weather.install": "Installa duskline"
   },
   "pt-BR": {
+    "weather.savedPlacesWriteFailed": "Não foi possível atualizar os locais salvos.",
     "weather.undo": "Desfazer",
     "weather.greeting.saved": "{greeting} — previsão salva de {place}, consultada {time}.",
     "weather.greeting.currentUnavailable": "{greeting} — condições atuais indisponíveis em {place}.",
@@ -231,6 +237,7 @@
     "weather.install": "Instalar duskline"
   },
   "pt-PT": {
+    "weather.savedPlacesWriteFailed": "Não foi possível atualizar os locais guardados.",
     "weather.undo": "Anular",
     "weather.greeting.saved": "{greeting} — previsão guardada de {place}, consultada {time}.",
     "weather.greeting.currentUnavailable": "{greeting} — condições atuais indisponíveis em {place}.",
@@ -269,6 +276,7 @@
     "weather.install": "Instalar duskline"
   },
   "nl": {
+    "weather.savedPlacesWriteFailed": "Opgeslagen plaatsen konden niet worden bijgewerkt.",
     "weather.undo": "Ongedaan maken",
     "weather.greeting.saved": "{greeting} — opgeslagen voorspelling voor {place}, gecontroleerd {time}.",
     "weather.greeting.currentUnavailable": "{greeting} — actuele omstandigheden in {place} zijn niet beschikbaar.",
@@ -307,6 +315,7 @@
     "weather.install": "duskline installeren"
   },
   "da": {
+    "weather.savedPlacesWriteFailed": "De gemte steder kunne ikke opdateres.",
     "weather.undo": "Fortryd",
     "weather.greeting.saved": "{greeting} — gemt vejrudsigt for {place}, tjekket {time}.",
     "weather.greeting.currentUnavailable": "{greeting} — aktuelle forhold i {place} er ikke tilgængelige.",
@@ -345,6 +354,7 @@
     "weather.install": "Installer duskline"
   },
   "sv": {
+    "weather.savedPlacesWriteFailed": "Det gick inte att uppdatera sparade platser.",
     "weather.undo": "Ångra",
     "weather.greeting.saved": "{greeting} — sparad prognos för {place}, kontrollerad {time}.",
     "weather.greeting.currentUnavailable": "{greeting} — aktuella förhållanden i {place} är inte tillgängliga.",
@@ -383,6 +393,7 @@
     "weather.install": "Installera duskline"
   },
   "nb": {
+    "weather.savedPlacesWriteFailed": "Kunne ikke oppdatere lagrede steder.",
     "weather.undo": "Angre",
     "weather.greeting.saved": "{greeting} — lagret værmelding for {place}, sjekket {time}.",
     "weather.greeting.currentUnavailable": "{greeting} — nåværende forhold i {place} er utilgjengelige.",
@@ -421,6 +432,7 @@
     "weather.install": "Installer duskline"
   },
   "fi": {
+    "weather.savedPlacesWriteFailed": "Tallennettuja paikkoja ei voitu päivittää.",
     "weather.undo": "Kumoa",
     "weather.greeting.saved": "{greeting} — tallennettu ennuste paikalle {place}, tarkistettu {time}.",
     "weather.greeting.currentUnavailable": "{greeting} — nykyiset olosuhteet paikassa {place} eivät ole saatavilla.",
@@ -459,6 +471,7 @@
     "weather.install": "Asenna duskline"
   },
   "pl": {
+    "weather.savedPlacesWriteFailed": "Nie udało się zaktualizować zapisanych miejsc.",
     "weather.undo": "Cofnij",
     "weather.greeting.saved": "{greeting} — zapisana prognoza dla {place}, sprawdzona {time}.",
     "weather.greeting.currentUnavailable": "{greeting} — aktualne warunki w {place} są niedostępne.",
@@ -497,6 +510,7 @@
     "weather.install": "Zainstaluj duskline"
   },
   "cs": {
+    "weather.savedPlacesWriteFailed": "Uložená místa se nepodařilo aktualizovat.",
     "weather.undo": "Zpět",
     "weather.greeting.saved": "{greeting} — uložená předpověď pro {place}, ověřeno {time}.",
     "weather.greeting.currentUnavailable": "{greeting} — aktuální podmínky v {place} nejsou dostupné.",
@@ -535,6 +549,7 @@
     "weather.install": "Nainstalovat duskline"
   },
   "hu": {
+    "weather.savedPlacesWriteFailed": "Nem sikerült frissíteni a mentett helyeket.",
     "weather.undo": "Visszavonás",
     "weather.greeting.saved": "{greeting} — mentett előrejelzés: {place}, ellenőrizve: {time}.",
     "weather.greeting.currentUnavailable": "{greeting} — a jelenlegi körülmények nem érhetők el itt: {place}.",
@@ -573,6 +588,7 @@
     "weather.install": "duskline telepítése"
   },
   "ro": {
+    "weather.savedPlacesWriteFailed": "Locurile salvate nu au putut fi actualizate.",
     "weather.undo": "Anulează",
     "weather.greeting.saved": "{greeting} — prognoză salvată pentru {place}, verificată {time}.",
     "weather.greeting.currentUnavailable": "{greeting} — condițiile actuale din {place} nu sunt disponibile.",
@@ -611,6 +627,7 @@
     "weather.install": "Instalează duskline"
   },
   "el": {
+    "weather.savedPlacesWriteFailed": "Δεν ήταν δυνατή η ενημέρωση των αποθηκευμένων τοποθεσιών.",
     "weather.undo": "Αναίρεση",
     "weather.greeting.saved": "{greeting} — αποθηκευμένη πρόγνωση για {place}, ελέγχθηκε {time}.",
     "weather.greeting.currentUnavailable": "{greeting} — οι τρέχουσες συνθήκες στο {place} δεν είναι διαθέσιμες.",
@@ -649,6 +666,7 @@
     "weather.install": "Εγκατάσταση duskline"
   },
   "tr": {
+    "weather.savedPlacesWriteFailed": "Kaydedilen yerler güncellenemedi.",
     "weather.undo": "Geri al",
     "weather.greeting.saved": "{greeting} — {place} için kayıtlı tahmin, kontrol: {time}.",
     "weather.greeting.currentUnavailable": "{greeting} — {place} için mevcut koşullar kullanılamıyor.",
@@ -687,6 +705,7 @@
     "weather.install": "duskline yükle"
   },
   "ru": {
+    "weather.savedPlacesWriteFailed": "Не удалось обновить сохранённые места.",
     "weather.undo": "Отменить",
     "weather.greeting.saved": "{greeting} — сохранённый прогноз для {place}, проверено {time}.",
     "weather.greeting.currentUnavailable": "{greeting} — текущие условия в {place} недоступны.",
@@ -725,6 +744,7 @@
     "weather.install": "Установить duskline"
   },
   "uk": {
+    "weather.savedPlacesWriteFailed": "Не вдалося оновити збережені місця.",
     "weather.undo": "Скасувати",
     "weather.greeting.saved": "{greeting} — збережений прогноз для {place}, перевірено {time}.",
     "weather.greeting.currentUnavailable": "{greeting} — поточні умови в {place} недоступні.",
@@ -763,6 +783,7 @@
     "weather.install": "Встановити duskline"
   },
   "ar": {
+    "weather.savedPlacesWriteFailed": "تعذّر تحديث الأماكن المحفوظة.",
     "weather.undo": "تراجع",
     "weather.greeting.saved": "{greeting} — توقعات محفوظة لـ {place}، تم التحقق {time}.",
     "weather.greeting.currentUnavailable": "{greeting} — الأحوال الحالية في {place} غير متاحة.",
@@ -801,6 +822,7 @@
     "weather.install": "تثبيت duskline"
   },
   "he": {
+    "weather.savedPlacesWriteFailed": "לא ניתן לעדכן את המקומות השמורים.",
     "weather.undo": "ביטול",
     "weather.greeting.saved": "{greeting} — תחזית שמורה עבור {place}, נבדקה {time}.",
     "weather.greeting.currentUnavailable": "{greeting} — התנאים הנוכחיים ב־{place} אינם זמינים.",
@@ -839,6 +861,7 @@
     "weather.install": "התקנת duskline"
   },
   "hi": {
+    "weather.savedPlacesWriteFailed": "सेव किए गए स्थान अपडेट नहीं हो सके।",
     "weather.undo": "पूर्ववत करें",
     "weather.greeting.saved": "{greeting} — {place} के लिए सहेजा गया पूर्वानुमान, जाँचा गया {time}।",
     "weather.greeting.currentUnavailable": "{greeting} — {place} की वर्तमान स्थितियाँ उपलब्ध नहीं हैं।",
@@ -877,6 +900,7 @@
     "weather.install": "duskline इंस्टॉल करें"
   },
   "th": {
+    "weather.savedPlacesWriteFailed": "ไม่สามารถอัปเดตสถานที่ที่บันทึกไว้ได้",
     "weather.undo": "เลิกทำ",
     "weather.greeting.saved": "{greeting} — พยากรณ์ที่บันทึกไว้สำหรับ {place} ตรวจสอบเมื่อ {time}",
     "weather.greeting.currentUnavailable": "{greeting} — ไม่สามารถดูสภาพอากาศปัจจุบันใน {place} ได้",
@@ -915,6 +939,7 @@
     "weather.install": "ติดตั้ง duskline"
   },
   "vi": {
+    "weather.savedPlacesWriteFailed": "Không thể cập nhật các địa điểm đã lưu.",
     "weather.undo": "Hoàn tác",
     "weather.greeting.saved": "{greeting} — dự báo đã lưu cho {place}, kiểm tra lúc {time}.",
     "weather.greeting.currentUnavailable": "{greeting} — không có điều kiện hiện tại tại {place}.",
@@ -953,6 +978,7 @@
     "weather.install": "Cài đặt duskline"
   },
   "id": {
+    "weather.savedPlacesWriteFailed": "Tempat tersimpan tidak dapat diperbarui.",
     "weather.undo": "Urungkan",
     "weather.greeting.saved": "{greeting} — prakiraan tersimpan untuk {place}, diperiksa {time}.",
     "weather.greeting.currentUnavailable": "{greeting} — kondisi saat ini di {place} tidak tersedia.",
@@ -991,6 +1017,7 @@
     "weather.install": "Instal duskline"
   },
   "ja": {
+    "weather.savedPlacesWriteFailed": "保存済みの場所を更新できませんでした。",
     "weather.undo": "元に戻す",
     "weather.greeting.saved": "{greeting} — {place}の保存済み予報（確認：{time}）。",
     "weather.greeting.currentUnavailable": "{greeting} — {place}の現在の天気は取得できません。",
@@ -1029,6 +1056,7 @@
     "weather.install": "dusklineをインストール"
   },
   "ko": {
+    "weather.savedPlacesWriteFailed": "저장된 장소를 업데이트할 수 없습니다.",
     "weather.undo": "실행 취소",
     "weather.greeting.saved": "{greeting} — {place}의 저장된 예보, 확인: {time}.",
     "weather.greeting.currentUnavailable": "{greeting} — {place}의 현재 날씨를 확인할 수 없습니다.",
@@ -1067,6 +1095,7 @@
     "weather.install": "duskline 설치"
   },
   "zh": {
+    "weather.savedPlacesWriteFailed": "无法更新已保存的地点。",
     "weather.undo": "撤销",
     "weather.greeting.saved": "{greeting} — {place}的已保存预报，查看时间：{time}。",
     "weather.greeting.currentUnavailable": "{greeting} — 无法获取{place}的当前天气。",
@@ -1105,6 +1134,7 @@
     "weather.install": "安装 duskline"
   },
   "zh-TW": {
+    "weather.savedPlacesWriteFailed": "無法更新已儲存的地點。",
     "weather.undo": "復原",
     "weather.greeting.saved": "{greeting} — {place}的已儲存預報，查看時間：{time}。",
     "weather.greeting.currentUnavailable": "{greeting} — 無法取得{place}的目前天氣。",

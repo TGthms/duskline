@@ -200,6 +200,34 @@ test('hourly forecast starts at the new hour and distinguishes missing condition
   await expect(hours.nth(1)).toHaveAttribute('aria-label', /Clear/);
 });
 
+test('a failed favorite save or undo leaves the saved state unchanged', async ({ page }) => {
+  await stubWeather(page);
+  await page.addInitScript(() => {
+    const set = Storage.prototype.setItem;
+    Storage.prototype.setItem = function (key, value) {
+      if (key === 'duskline-weather-favorites' && window.rejectFavoriteWrite) {
+        throw new DOMException('Storage quota exceeded', 'QuotaExceededError');
+      }
+      return set.call(this, key, value);
+    };
+  });
+  await page.goto('/?city=tokyo');
+  const favorite = page.locator('#weatherDetailFav');
+  const toast = page.locator('#weatherToast');
+  await page.evaluate(() => { window.rejectFavoriteWrite = true; });
+  await favorite.click();
+  await expect(toast).toHaveText('Could not update saved places.');
+  await expect(favorite).toHaveAttribute('aria-pressed', 'false');
+  await page.evaluate(() => { window.rejectFavoriteWrite = false; });
+  await favorite.click();
+  await expect(favorite).toHaveAttribute('aria-pressed', 'true');
+  await favorite.click();
+  await page.evaluate(() => { window.rejectFavoriteWrite = true; });
+  await toast.getByRole('button', { name: 'Undo' }).click();
+  await expect(toast).toHaveText('Could not update saved places.');
+  await expect(favorite).toHaveAttribute('aria-pressed', 'false');
+});
+
 test('a manual refresh marks the shell busy and clears it again', async ({ page }) => {
   await stubWeather(page, null);
   await page.goto('/');

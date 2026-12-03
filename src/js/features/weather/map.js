@@ -476,8 +476,9 @@
         hideContextMenu(false);
         if (action === 'view' && typeof deps.onSelectCity === 'function') deps.onSelectCity(city);
         else if (action === 'add' && !contextIsSaved && typeof deps.onAddCity === 'function') {
-          if (deps.onAddCity(city) !== false) showMapFeedback(t('weather.notice.added', 'Added to My Sky'));
-          else showMapFeedback(t('weather.savedPlacesLimit','My Sky holds 24 saved places. Remove a place before adding another.'));
+          const result = deps.onAddCity(city);
+          if (result === true) showMapFeedback(t('weather.notice.added', 'Added to My Sky'));
+          else if (typeof result === 'string') showMapFeedback(result);
         }
       });
     }
