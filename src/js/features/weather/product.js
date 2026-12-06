@@ -13,7 +13,11 @@
     const compactScreen = global.matchMedia('(max-width: 640px) and (min-height: 500px)');
     function placePrimaryControls(restoreFocus) {
       if (!home || !cityPicker || !greeting || !statusRow || !enrollment) return;
-      const slot = !home.hidden && compactScreen.matches && home.querySelector('.weather-home-city-heading');
+      const headingSlot = home.querySelector('.weather-home-city-heading');
+      const slot = !home.hidden && compactScreen.matches && headingSlot;
+      const cityHeading = home.querySelector('.weather-home-city-name');
+      const headingHost = slot || home.querySelector('.weather-home-reading') || headingSlot;
+      if (cityHeading && headingHost && cityHeading.parentElement !== headingHost) headingHost.prepend(cityHeading);
       const active = restoreFocus || document.activeElement;
       const pickerHost = slot || greeting;
       // Move the existing controls so their state and tab order follow the layout.
@@ -71,7 +75,7 @@
       const previousDayFocus = samePlace && home.contains(document.activeElement) && document.activeElement.dataset.dayDate;
       home.dataset.cityKey = cityKey(city);
       const pack = cache.get(cityKey(city));
-      const cityHeading = `<div class="weather-home-city-heading"><h3>${esc(deps.cityName(city))}</h3></div>`;
+      const cityHeading = `<div class="weather-home-city-heading"><h3 class="weather-home-city-name">${esc(deps.cityName(city))}</h3></div>`;
       if (!pack || !pack.weather) {
         const stateKey = cityKey(city)+'|'+cityHeading+'|'+(pack && pack.error ? 'error' : 'pending')+'|'+t('weather.error','Could not load weather data.')+'|'+t('weather.retry','Retry')+'|'+t('weather.loadingForecast','Loading forecast…');
         if (paintedMarkup === stateKey) { placePrimaryControls(); return; }
@@ -110,7 +114,7 @@
       const markup = `
         ${cityHeading}
         <div class="weather-home-current">
-          <div class="weather-home-reading"><h3>${esc(deps.cityName(city))}</h3><span class="weather-home-temperature">${esc(fmtTemp(current.temperature_2m))}</span><p class="weather-home-feels">${esc(t('weather.feelsLike','Feels like'))} ${esc(fmtTemp(current.apparent_temperature))}</p></div>
+          <div class="weather-home-reading"><span class="weather-home-temperature">${esc(fmtTemp(current.temperature_2m))}</span><p class="weather-home-feels">${esc(t('weather.feelsLike','Feels like'))} ${esc(fmtTemp(current.apparent_temperature))}</p></div>
           <div class="weather-home-description">
             <div class="weather-home-icon" aria-hidden="true">${deps.icon(current.weather_code,deps.night(pack))}</div>
             <p class="weather-home-condition">${esc(condLabel(current.weather_code))}</p>

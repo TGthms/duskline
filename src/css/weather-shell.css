@@ -111,7 +111,6 @@ body.duskline.weather-sky-light .weather-product-controls select { background-co
   body.duskline[data-mobile-shell] .weather-status-row { margin-bottom:12px; }
   body.duskline .weather-greeting-in-forecast { display:none; }
   body.duskline .weather-home:has(.weather-home-city-heading > button) { margin-bottom:12px; }
-  body.duskline .weather-home:has(.weather-home-city-heading > button) .weather-home-reading h3 { display:none; }
   body.duskline .weather-home-city-heading:has(> button) {
     display:flex; align-items:center; justify-content:space-between; gap:12px;
     margin:-8px 0 4px;
