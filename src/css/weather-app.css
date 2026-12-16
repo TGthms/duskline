@@ -2376,7 +2376,7 @@ html[data-motion-effective="off"] .weather-detail-sky .wx-layer-base {
   border-radius: 14px;
   box-shadow: none;
 }
-.weather-detail.wx-mods-light .weather-detail-updated { opacity: .85; }
+
 /* Keep the glass finish on phones while limiting the blur cost on small GPUs. */
 html[data-mobile-lite="true"] .weather-detail .weather-mod {
   backdrop-filter: blur(20px) saturate(145%) !important;
@@ -2525,19 +2525,45 @@ html[data-motion-effective="off"] .weather-list li {
 }
 .weather-detail-sky .wx-layer-b { display:none; }
 .weather-detail-sky[data-light="night"] .wx-layer-base {
-  background: linear-gradient(#060e22, #182946 350px, #101c32 650px) !important;
+  background:linear-gradient(170deg,#0c1230,#252e50 46%,#415673) !important;
 }
-.weather-detail-sky.wx-sky--day .wx-layer-base {
-  background: linear-gradient(#194876, #3885bb 225px, #89bed6 390px, #245481 720px) !important;
+.weather-detail-sky.wx-sky--night .wx-layer-base {
+  background:radial-gradient(ellipse at 6% 95%,#ae6b8744,transparent 62%),
+    linear-gradient(#0d112e,#21294b 42%,#3a5677) !important;
+}
+.weather-detail-sky.wx-sky--day .wx-layer-base,
+.weather-detail-sky.wx-sky--cloud .wx-layer-base {
+  background:radial-gradient(ellipse 55% 420px at var(--wx-sun-left) var(--wx-sun-top),#ffefd657,transparent 80%),
+    linear-gradient(#125496,#2678b7 320px,#86b4da 94%) !important;
+}
+.weather-detail-sky[data-light="day"]:is(.wx-sky--rain,.wx-sky--overcast,.wx-sky--fog,.wx-sky--snow) .wx-layer-base {
+  background:linear-gradient(160deg,#54697e,#748ba2 45%,#53667c) !important;
+}
+.weather-detail-sky.wx-sky--rain[data-wx-intensity="heavy"] .wx-layer-base {
+  background:linear-gradient(165deg,#35455d,#435b73 38%,#283c51) !important;
+}
+.weather-detail-sky.wx-sky--storm .wx-layer-base {
+  background:linear-gradient(165deg,#3c4059,#272e46 52%,#192639) !important;
 }
 .weather-detail-sky::after {
   content:"";
   position:absolute;
   inset:0;
   z-index:4;
-  background: radial-gradient(ellipse 50% 250px at 50% 225px, rgba(8,24,48,.53),transparent),
-              linear-gradient(transparent 160px,rgba(9,25,47,.36) 335px,transparent 510px);
+  background:radial-gradient(ellipse min(95%,740px) 260px at 50% 312px, #102b498c, #1432535e 52%, transparent 95%);
 }
+.weather-detail-sky[data-light="day"]:is(.wx-sky--fog,.wx-sky--snow,.wx-sky--overcast,.wx-sky--rain)::after {
+  background:radial-gradient(ellipse min(110%,720px) 265px at 50% 302px, rgba(17,37,60,.54), rgba(25,46,70,.36) 58%, transparent);
+}
+.weather-detail-sky.wx-sky--fog .wx-fog-c {
+  background:linear-gradient(#b9d1e545, transparent 280px, #afc8dc75 570px);
+}
+.weather-detail .weather-detail-updated {
+  opacity:1;
+  font-weight:500;
+}
+.weather-detail-sky[data-light="night"]::after { opacity:.25; }
+.weather-detail-sky.wx-sky--storm::after { opacity:.35; }
 .wx-sun, .wx-moon {
   width:var(--wx-sun-size);
   aspect-ratio:1;
@@ -2550,16 +2576,17 @@ html[data-motion-effective="off"] .weather-list li {
 .wx-sky--day .wx-sun, .wx-sky--night .wx-moon { opacity:1; }
 .wx-sky--cloud .wx-sun { opacity:.4; }
 .wx-sun {
-  background:#fffef0;
-  box-shadow:0 0 14px 5px #fff5cb,0 0 58px 35px #ffdf9080,0 0 145px 88px #ffefba42;
+  background:#fffef5;
+  box-shadow:0 0 2px 1px #fffef5,0 0 6px 3px #fffef5,0 0 20px 10px #fffbe4ca,0 0 48px 26px #fff1c59c,0 0 110px 67px #ffecd952;
 }
-.wx-moon { background:#b7d3ff0c; box-shadow:0 0 50px 12px #a6cbff20; }
+.wx-moon { z-index:1; background:#1a2341; box-shadow:0 0 36px 9px #cfe1ff24; rotate:-20deg; transform-origin:0 0; }
 .wx-moon::after {
   content:"";
   position:absolute;
   inset:0;
   clip-path:var(--wx-phase);
-  background:radial-gradient(circle at 65% 30%, #fff, #d4dfed 55%, #8c9db8);
+  background:radial-gradient(circle at 48% 51%,#8594b672,transparent 68%),
+    url("../../assets/sky-clouds.webp") 38% center / 290% auto, #cad8ee;
 }
 .wx-meteor { display:none; }
 [data-meteor] .wx-meteor {
@@ -2580,40 +2607,28 @@ html[data-motion-effective="off"] .weather-list li {
   100% { transform:translate(-190px,96px) rotate(-27deg); }
 }
 
-.wx-stars {
-  position: absolute; inset: 0; opacity: 0;
-  background-image:
-    radial-gradient(1.5px 1.5px at 12% 22%, #fff, transparent),
-    radial-gradient(1.2px 1.2px at 28% 48%, rgba(255,255,255,.9), transparent),
-    radial-gradient(1px 1px at 44% 18%, #fff, transparent),
-    radial-gradient(1.4px 1.4px at 62% 36%, rgba(255,255,255,.85), transparent),
-    radial-gradient(1px 1px at 78% 14%, #fff, transparent),
-    radial-gradient(1.2px 1.2px at 86% 52%, rgba(255,255,255,.8), transparent),
-    radial-gradient(1px 1px at 18% 68%, #fff, transparent),
-    radial-gradient(1.3px 1.3px at 52% 72%, rgba(255,255,255,.75), transparent);
-  transition: opacity .9s ease;
+.wx-sky--night .wx-stars {
+  inset:0;
+  background-image:var(--wx-stars);
+  background-size:380px 380px;
+  mask-image:radial-gradient(ellipse min(45%,340px) 220px at 50% 225px, #0003, #000 100%),
+    linear-gradient(#000, #000b 58%, #0004);
+  mask-composite:intersect;
 }
-.wx-stars-b {
-  background-image:
-    radial-gradient(1.1px 1.1px at 22% 30%, rgba(255,255,255,.7), transparent),
-    radial-gradient(0.9px 0.9px at 58% 14%, #fff, transparent),
-    radial-gradient(1.3px 1.3px at 74% 62%, rgba(255,255,255,.65), transparent),
-    radial-gradient(1px 1px at 8% 80%, rgba(255,255,255,.55), transparent),
-    radial-gradient(1.2px 1.2px at 91% 28%, rgba(255,255,255,.8), transparent);
+.wx-sky--night .wx-stars::before {
+  content:"";
+  position:absolute;
+  inset:0;
+  background-image:var(--wx-stars-far);
+  background-size:507px 507px;
+  opacity:.65;
 }
-.wx-stars-c {
-  background-image:
-    radial-gradient(1.6px 1.6px at 33% 12%, rgba(255,255,255,.95), transparent),
-    radial-gradient(0.8px 0.8px at 71% 41%, rgba(200, 220, 255, .8), transparent),
-    radial-gradient(1px 1px at 15% 56%, rgba(255,255,255,.6), transparent),
-    radial-gradient(0.7px 0.7px at 93% 73%, rgba(255,255,255,.5), transparent);
-}
-.wx-sky--night .wx-stars { opacity:.85; }
-.wx-sky--night .wx-stars-b { opacity:.55; }
+.wx-sky--night[data-cover="cloudy"] .wx-stars { opacity:.36; }
 .wx-cloud {
+  z-index:2;
   inset:-55px -20% auto;
   height:520px;
-  background:url("../../assets/sky-clouds.webp") center / cover;
+  background:url("../../assets/sky-clouds.webp") var(--wx-cloud-origin) 36% / cover;
   mask-image:linear-gradient(#000 40%,transparent);
   opacity:.52;
   animation:wxCloudDrift1 calc(65s / var(--wx-cloud-drift,1)) ease-in-out infinite alternate;
@@ -2627,10 +2642,24 @@ html[data-motion-effective="off"] .weather-list li {
   animation-duration:calc(39s / var(--wx-cloud-drift,1));
 }
 [data-light="night"] .wx-cloud { opacity:.14; }
-[data-cover="thin"] .wx-cloud { opacity:.2; }
+[data-cover="thin"] .wx-cloud { opacity:.25; height:300px; }
+.wx-sky--cloud .wx-cloud-1 {
+  mask-image:radial-gradient(ellipse at 50% 72%, transparent 27%, #000 72%),
+    linear-gradient(#000 45%, transparent);
+  mask-composite:intersect;
+  opacity:.84;
+  height:390px;
+}
+.wx-sky--cloud .wx-cloud-2 { opacity:.19; }
+.wx-sky--overcast[data-light="day"] .wx-cloud { opacity:.42; }
+.wx-sky--rain[data-light="day"] .wx-cloud-1 { height:290px; opacity:.54; }
+.wx-sky--night[data-cover="thin"] .wx-cloud { opacity:.13; }
 [data-cover="clear"] .wx-cloud, [data-cover="thin"] .wx-cloud-2,
 .wx-sky--fog .wx-cloud { display:none; }
 .wx-sky--storm .wx-cloud { opacity:.28; }
+.wx-sky--rain[data-light="night"][data-wx-intensity="heavy"] .wx-layer-base {
+  background:linear-gradient(#344156,#273348 42%,#1c2838) !important;
+}
 :is(.wx-sky--storm,.wx-sky--rain,.wx-sky--snow) .wx-cloud { animation:none; }
 .wx-sky--storm .wx-lightning-flash {
   background:radial-gradient(ellipse at var(--wx-bolt-x) 25%, #ebf2ff88, #a5b9ff44 30%, transparent 67%);
@@ -2832,8 +2861,7 @@ html[data-motion-effective="off"] .weather-list li {
 .wx-sky--fog .wx-fog-b {
   inset:120px -50% auto;
   height:300px;
-  animation-duration:63s;
-  animation-direction:alternate-reverse;
+  animation:none;
 }
 .wx-sky--fog .wx-fog-c {
   inset:0;
@@ -3114,7 +3142,7 @@ body.weather-detail-open {
   max-width: none !important;
   margin: 0 !important;
   padding: max(12px, env(safe-area-inset-top)) 16px 12px !important;
-  background: linear-gradient(to bottom, rgba(0,0,0,.45) 0%, rgba(0,0,0,.2) 70%, transparent) !important;
+  background: linear-gradient(to bottom, rgba(8,24,45,.24), transparent) !important;
   pointer-events: none !important;
   flex-shrink: 0 !important;
   border-radius: 0 !important;

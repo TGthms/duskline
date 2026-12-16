@@ -294,6 +294,26 @@
       return {name:family + (night ? '-night' : '-day'),top:stops[0],bottom:stops[1]};
     }
 
+    // Render a repeatable field once per city. Two tile sizes break up repetition on wide screens.
+    function starField(seed, size, count) {
+      let state = seed + size;
+      function sample() {
+        state = (Math.imul(1664525, state) + 1013904223) >>> 0;
+        return state / 4294967296;
+      }
+      const stars = [];
+      for (let i = 0; i < count; i++) {
+        const x = Math.floor(sample() * size);
+        const y = Math.floor(sample() * size);
+        const brightness = sample();
+        const color = sample() > .8 ? '255,224,196' : '218,232,255';
+        stars.push('radial-gradient(circle at ' + x + 'px ' + y + 'px, rgba(' + color + ',' +
+          (.36 + brightness * .64).toFixed(2) + ') 0, transparent ' + (1 + brightness * 1.2).toFixed(2) + 'px)');
+        if (brightness > .9) stars.push('radial-gradient(circle at ' + x + 'px ' + y + 'px, rgba(' + color + ',.32), transparent 6px)');
+      }
+      return stars.join(',');
+    }
+
     function detailLight(el, code, night, opts) {
       const now = Date.now();
       const daylight = opts.sunset - opts.sunrise;
@@ -302,17 +322,24 @@
       const edge = Math.min(now - opts.sunrise, opts.sunset - now) / 60000;
       const warmth = solar ? Math.max(0, 1 - Math.abs(edge) / (night ? 42 : 70)) : 0;
       const east = progress < 0.5;
-      const x = night ? 82 : east ? 14 : 86;
+      const x = night ? 82 : east ? 12 : 88;
       const y = night ? 126 : 196 - 88 * Math.sin(Math.PI * Math.max(0, Math.min(1, progress)));
       el.style.setProperty('--wx-sun-left', x + '%');
       el.style.setProperty('--wx-sun-top', y + 'px');
-      el.style.setProperty('--wx-sun-size', night ? '36px' : '42px');
+      el.style.setProperty('--wx-sun-size', night ? 'clamp(40px, 5vw, 68px)' : 'clamp(32px, 4vw, 58px)');
+      el.style.setProperty('--wx-cloud-origin', (20 + (opts.seed || 0) % 60) + '%');
       el.style.setProperty('--wx-horizon', east ? '8%' : '92%');
       el.style.setProperty('--wx-warmth', (code <= 2 ? warmth : warmth * .22).toFixed(2));
       el.dataset.light = night ? 'night' : 'day';
       el.dataset.cover = code === 0 ? 'clear' : code === 1 ? 'thin' : 'cloudy';
       el.toggleAttribute('data-meteor', night && code === 0 && !warmth && motionFull());
-      if (night) {
+      if (night && code <= 2) {
+        const seed = opts.seed || 0;
+        if (el.dataset.starSeed !== String(seed)) {
+          el.dataset.starSeed = String(seed);
+          el.style.setProperty('--wx-stars', starField(seed, 380, 34));
+          el.style.setProperty('--wx-stars-far', starField(seed, 507, 60));
+        }
         // Mean synodic phase measured from the January 2000 new moon.
         const phase = (now - Date.UTC(2000, 0, 6, 18, 14)) / (29.53059 * 86400000);
         const angle = phase * Math.PI * 2;
@@ -583,8 +610,6 @@
           <div class="wx-ornament wx-sun"></div>
           <div class="wx-ornament wx-moon"></div>
           <div class="wx-ornament wx-stars"></div>
-          <div class="wx-ornament wx-stars wx-stars-b"></div>
-          <div class="wx-ornament wx-stars wx-stars-c"></div>
           <div class="wx-ornament wx-cloud wx-cloud-1"></div>
           <div class="wx-ornament wx-cloud wx-cloud-2"></div>
           <div class="wx-ornament wx-meteor"></div>

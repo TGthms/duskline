@@ -1,4 +1,4 @@
-const CACHE = 'duskline-shell-v124';
+const CACHE = 'duskline-shell-v125';
 const SHELL = [
   './',
   './index.html',

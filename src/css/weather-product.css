@@ -17,7 +17,7 @@ body.duskline .weather-detail.wx-mods-light .weather-mod-daily .weather-daily-lo
   opacity: 1;
 }
 body.duskline .weather-detail:not(.wx-mods-light) .weather-mod {
-  background: rgba(9,23,43,.91) !important;
+  background: rgba(30,44,72,.84) !important;
   backdrop-filter: none !important;
   -webkit-backdrop-filter: none !important;
 }
