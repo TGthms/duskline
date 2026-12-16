@@ -88,6 +88,7 @@
   if(!('serviceWorker' in navigator)) {publish('unavailable');return;}
   global.addEventListener('load',function () {
     navigator.serviceWorker.register('./sw.js',{updateViaCache:'none'}).then(function (value) {
+      if (!value) { publish('unavailable'); return; }
       registration=value;
       navigator.serviceWorker.addEventListener('controllerchange',function () {
         if(!updateRequested || reloading) return;
