@@ -214,3 +214,14 @@ test('map actions, local-time labels, and day ranges are translated in every loc
     }
   }
 });
+
+test('model inspection recovers published color ramps and skips incomplete samples', () => {
+  const {tileEstimate} = loadMapFactory().helpers;
+  const palettes = require('../tools/weather-tiles/palettes.json');
+  for (const {stops} of Object.values(palettes)) {
+    for (const [value, color] of stops) assert.equal(tileEstimate(stops, [...color,255]), value);
+    assert.equal(tileEstimate(stops, [...stops[0][1],128]), null);
+    assert.equal(tileEstimate(stops, [0,0,0,255]), null);
+  }
+  assert.equal(tileEstimate(palettes.wind.stops, [48,111,160,255]), 3);
+});

@@ -175,6 +175,8 @@
     }
     function hideContextMenu(restoreFocus) {
       if (!contextMenu || contextMenu.hidden) return;
+      inspection?.abort();
+      contextReading = '';
       contextMenu.hidden = true;
       contextCity = null;
       contextGeneration++;
@@ -363,6 +365,69 @@
       while (pinNames.size>100) pinNames.delete(pinNames.keys().next().value);
       return request;
     }
+    // The published WebP is lossless. Project onto each RGB ramp segment and
+    // reject transparent, partial-coverage and off-palette pixels.
+    function tileEstimate(stops, pixel) {
+      if (pixel[3] !== 255) return null;
+      let best = null;
+      let error = 1;
+      for (let i = 1; i < stops.length; i++) {
+        const [low, start] = stops[i - 1];
+        const [high, end] = stops[i];
+        const delta = end.map((channel, j) => channel - start[j]);
+        const length = delta.reduce((sum, n) => sum + n * n, 0);
+        if (!length) continue;
+        const dot = delta.reduce((sum, n, j) => sum + n * (pixel[j] - start[j]), 0);
+        const fraction = Math.max(0, Math.min(1, dot / length));
+        const distance = delta.reduce((sum, n, j) => sum + (start[j] + fraction * n - pixel[j]) ** 2, 0);
+        if (distance < error) {
+          error = distance;
+          best = low + fraction * (high - low);
+        }
+      }
+      return best;
+    }
+
+    let inspection = null;
+    async function inspectModel(city, frame, generation) {
+      const {maxZoom, tileSize, palettes} = catalog;
+      const stops = palettes[frame.layer].stops;
+      const size = 2 ** maxZoom;
+      const x = (normalizeLongitude(city.lon) + 180) / 360 * size;
+      const y = (1 - mercatorY(city.lat) / Math.PI) / 2 * size;
+      const url = modelTileBase(frame.key) + [maxZoom, Math.floor(x), Math.floor(y)].join('/') + '.webp';
+      const controller = new AbortController();
+      inspection = controller;
+      const timer = setTimeout(() => controller.abort(), 5000);
+      let bitmap;
+      try {
+        const response = await fetch(url, {signal:controller.signal});
+        if (!response.ok) return;
+        bitmap = await createImageBitmap(await response.blob());
+        if (bitmap.width !== tileSize || bitmap.height !== tileSize) return;
+        const canvas = document.createElement('canvas');
+        canvas.width = canvas.height = 1;
+        const ctx = canvas.getContext('2d');
+        ctx.drawImage(bitmap, Math.floor((x % 1) * tileSize), Math.floor((y % 1) * tileSize), 1, 1, 0, 0, 1, 1);
+        const value = tileEstimate(stops, ctx.getImageData(0, 0, 1, 1).data);
+        if (value == null || controller.signal.aborted || generation !== contextGeneration ||
+            frame !== modelFrame || frame.layer !== selectedLayer || !contextCity || !isOpen) return;
+        const rate = frame.layer === 'precipitation' ? precipRate(value) : null;
+        const formatted = rate ? rate.number + ' ' + rate.unit : formatLegendValue(frame.layer, Math.round(value * 2) / 2);
+        const prefix = value >= stops.at(-1)[0] ? '≥' : value <= stops[0][0] && frame.layer === 'temperature' ? '≤' : '≈';
+        contextReading = '\n' + prefix + formatted + ' · ' + formatTime(isoTileHour(frame.stamp));
+        contextPlaceLabel.textContent = contextCity.name + contextReading;
+        positionContextMenu(contextPoint.x, contextPoint.y);
+      } catch {
+        // Place actions remain available when the optional tile cannot be decoded.
+      } finally {
+        clearTimeout(timer);
+        bitmap?.close();
+        if (inspection === controller) inspection = null;
+      }
+    }
+    let contextReading = '';
+    let contextPoint;
     function estimatedValue(city) {
       if (!activeGrid || modelTimeline || !city) return null;
       const g=activeGrid.geometry,points=g.points;
@@ -385,8 +450,13 @@
     function paintContextCity(city, pending) {
       contextCity = city;
       contextIsSaved = typeof deps.isFavorite === 'function' && deps.isFavorite(city);
-      const estimate=estimatedValue(city);
-      if (contextPlaceLabel) contextPlaceLabel.textContent = city.name+(estimate == null ? '' : ' · '+formatLegendValue(selectedLayer,selectedLayer === 'aqi' ? Math.round(estimate) : Math.round(estimate*10)/10)+' · '+formatTime(activeGrid.times[activeGrid.baseIndex+selectedOffset]));
+      const estimate = estimatedValue(city);
+      if (estimate != null) {
+        const value = selectedLayer === 'aqi' ? Math.round(estimate) : Math.round(estimate * 10) / 10;
+        const hour = activeGrid.times[activeGrid.baseIndex + selectedOffset];
+        contextReading = '\n≈' + formatLegendValue(selectedLayer, value) + ' · ' + formatTime(hour);
+      } else if (!modelTimeline) contextReading = '';
+      if (contextPlaceLabel) contextPlaceLabel.textContent = city.name + contextReading;
       if (contextViewButton) {
         contextViewButton.disabled = pending;
         contextViewButton.textContent = pending ? t('weather.notice.searching','Searching places…') : t('weather.mapViewPlace','View {place}').replace('{place}',city.name);
@@ -406,6 +476,9 @@
     function showContextMenu(clientX, clientY) {
       dismissHint();
       if (!contextMenu || !stageHost || !isOpen) return;
+      inspection?.abort();
+      contextReading = '';
+      contextPoint = {x:clientX, y:clientY};
       var selected = cityAtClientPoint(clientX, clientY);
       const generation = ++contextGeneration;
       paintContextCity(Object.assign({},selected.city,{name:selected.name || selected.city.name}),!!selected.city.isMapPin);
@@ -417,6 +490,9 @@
         if (contextViewButton && !contextMenu.contains(document.activeElement)) contextViewButton.focus({preventScroll:true});
       });
       contextMenu.hidden = false;
+      if (modelFrame?.layer === selectedLayer && catalog && !pendingModelFrame && typeof createImageBitmap === 'function') {
+        inspectModel(selected.city, modelFrame, generation);
+      }
       contextMenu.style.visibility = 'hidden';
       positionContextMenu(clientX,clientY);
       contextMenu.style.visibility = '';
@@ -1655,6 +1731,7 @@
           if (!event.isSourceLoaded) return;
           const shown = modelFrame;
           pendingModelFrame = null;
+          if (shown) hideContextMenu(false);
           modelFrame = pending;
           clearTimeout(pending.timeout);
           instance.setPaintProperty(pending.id, 'raster-opacity', pending.layer === 'precipitation' ? 0.9 : 0.83);
@@ -1773,6 +1850,7 @@
       if (!button || !layerHost.contains(button)) return;
       const nextLayer = button.getAttribute('data-weather-layer');
       if (nextLayer === selectedLayer) return;
+      hideContextMenu(false);
       selectedLayer = nextLayer;
       layerHost.querySelectorAll('[data-weather-layer]').forEach(function (item) {
         item.setAttribute('aria-pressed', item === button ? 'true' : 'false');
@@ -1795,6 +1873,7 @@
       selectedOffset = next;
       if (stepped && W.haptics) W.haptics.detent();
       if (modelTimeline && stepped) {
+        hideContextMenu(false);
         updateTimeOutput(modelTimeline);
         discardPendingModelFrame();
         cancelModelWarmup();
@@ -1837,6 +1916,7 @@
         gridGeometry: gridGeometry,
         makeGridUrl:makeGridUrl,
         estimatedValue:estimatedValue,
+        tileEstimate,
         palette: palette,
         formatTime: formatTime,
         formatLocalTime: formatLocalTime,
