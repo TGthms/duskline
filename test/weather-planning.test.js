@@ -21,3 +21,15 @@ test('rain planning never includes elapsed hours or extends past the next 24 hou
  const result=window.DusklineWeather.planning.rainWindow({time,precipitation_probability:time.map(()=>70)},Date.parse,now);
  assert.equal(result.start,now);assert.equal(result.end,now+24*3600000);
 });
+
+test('Open-Meteo accumulation ends at the reported hour and gaps split windows', () => {
+  const now = Date.parse('2026-10-06T14:00Z');
+  const hourly = {
+    time: [14, 15, 17].map(hour => '2026-10-06T' + hour + ':00Z'),
+    precipitation_probability: [95, 90, 85], precipitation: [2, 3, 4]
+  };
+  const result = window.DusklineWeather.planning.rainWindow(hourly, Date.parse, now, true);
+  assert.equal(result.start, now);
+  assert.equal(result.end, now + 3600000);
+  assert.equal(result.amount, 3);
+});

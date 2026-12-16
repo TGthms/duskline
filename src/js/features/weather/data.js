@@ -175,7 +175,8 @@
     }
 
     function shortForecastToCode(text, isNight) {
-      const s = String(text || '').toLowerCase();
+      const s = String(text || '').trim().toLowerCase();
+      if (!s) return null;
       if (/thunder|t-?storm|lightning/.test(s)) return 95;
       if (/blizzard|heavy snow/.test(s)) return 75;
       if (/snow shower|flurries/.test(s)) return 85;
@@ -233,7 +234,7 @@
       for (let i = 0; i < hPeriods.length; i++) {
         const t0 = new Date(hPeriods[i].startTime).getTime();
         const t1 = hPeriods[i].endTime ? new Date(hPeriods[i].endTime).getTime() : t0 + 3600000;
-        if (now >= t0 - 600000 && now < t1 + 600000) { curP = hPeriods[i]; break; }
+        if (now >= t0 && now < t1) { curP = hPeriods[i]; break; }
         if (t0 > now) { curP = hPeriods[Math.max(0, i - 1)] || hPeriods[i]; break; }
       }
       if (!curP) curP = hPeriods[0] || periods[0] || null;
@@ -271,13 +272,13 @@
       periods.forEach(function (p) {
         const day = String(p.startTime || '').slice(0, 10);
         if (!day) return;
-        if (!byDay[day]) byDay[day] = { max: -Infinity, min: Infinity, code: 2 };
+        if (!byDay[day]) byDay[day] = { max: -Infinity, min: Infinity, code: null };
         const c = nwsTempToC(p.temperature, p.temperatureUnit);
         if (c != null) {
-          byDay[day].max = Math.max(byDay[day].max, c);
-          byDay[day].min = Math.min(byDay[day].min, c);
+          if (p.isDaytime === true) byDay[day].max = Math.max(byDay[day].max, c);
+          if (p.isDaytime === false) byDay[day].min = Math.min(byDay[day].min, c);
         }
-        if (p.isDaytime) byDay[day].code = shortForecastToCode(p.shortForecast, false);
+        if (p.isDaytime && p.shortForecast) byDay[day].code = shortForecastToCode(p.shortForecast, false);
       });
       const days = Object.keys(byDay).sort().slice(0, 10);
       const daily = {

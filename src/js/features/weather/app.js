@@ -1583,7 +1583,7 @@
       element.dataset.weatherPalette = palette.name;
     },
     plan: function (pack) {
-      const zone=cityTimeZone(pack,pack.city),rain=W.planning.rainWindow(pack.weather.hourly || {},time=>stampToMs(time,zone),Date.now());
+      const zone=cityTimeZone(pack,pack.city),rain=W.planning.rainWindow(pack.weather.hourly || {},time=>stampToMs(time,zone),Date.now(),pack.source !== 'nws');
       if(!rain) return '';
       const clock=new Intl.DateTimeFormat(localeTag(),{weekday:'short',hour:'numeric',minute:'2-digit',timeZone:zone});
       return '<span>'+escapeHtml(t('weather.chanceOfPrecipitation','Chance of precipitation'))+'</span><strong>'+Math.round(rain.peak)+'% · '+escapeHtml(clock.format(rain.start))+' – '+escapeHtml(clock.format(rain.end))+'</strong>'+(rain.amount == null?'':'<small>'+escapeHtml(fmtPrecip(rain.amount))+'</small>');
@@ -3319,11 +3319,13 @@
       const code = hourly.weather_code && hourly.weather_code[i];
       const stamp = stampToMs(times[i], stripTz);
       const pop = hourly.precipitation_probability && hourly.precipitation_probability[i];
-      const hourLabel = [formatClock(times[i], stripTz),condLabel(code),fmtTemp(hourly.temperature_2m && hourly.temperature_2m[i]),pop == null ? '' : Math.round(pop)+'%'].filter(Boolean).join(', ');
+      const isNow = i === start && !pack.stored && stamp <= nowMs;
+      const temperature = isNow && cur.temperature_2m != null ? cur.temperature_2m : hourly.temperature_2m?.[i];
+      const hourLabel = [formatClock(times[i], stripTz),condLabel(code),fmtTemp(temperature),pop == null ? '' : Math.round(pop)+'%'].filter(Boolean).join(', ');
       hourlyHtml += `<button type="button" class="weather-hourly-item" data-hour-index="${i}" data-hour-at="${stamp}" aria-label="${escapeHtml(hourLabel)}">
-        <div>${escapeHtml(i === start && !pack.stored && stamp <= nowMs ? t('weather.now', 'Now') : lab)}</div>
+        <div>${escapeHtml(isNow ? t('weather.now', 'Now') : lab)}</div>
         <div class="ic">${condIcon(code, isNightForPack(pack, times[i]))}</div>
-        <div class="t">${fmtTemp(hourly.temperature_2m && hourly.temperature_2m[i])}</div>
+        <div class="t">${fmtTemp(temperature)}</div>
         ${pop != null ? `<div class="p">${Math.round(pop)}%</div>` : ''}
       </button>`;
     }
@@ -3341,13 +3343,22 @@
       timeZone: (pack.weather && pack.weather.timezone) || (c && c.tz) || undefined,
       hourly: hourly
     };
+    const displayDaily = {
+      ...daily,
+      temperature_2m_max: [...(daily.temperature_2m_max || [])],
+      temperature_2m_min: [...(daily.temperature_2m_min || [])]
+    };
+    if (dayIdx >= 0 && !pack.stored) {
+      displayDaily.temperature_2m_max[dayIdx] = heroRange.hi;
+      displayDaily.temperature_2m_min[dayIdx] = heroRange.lo;
+    }
     const dailyN = chartsApi.dailySliceCount ? chartsApi.dailySliceCount(daily, dailyOpts) : 10;
     const dailyTitle = dailyN === 0 ? t('weather.daily','10-Day Forecast') : dailyN >= 10
       ? t('weather.daily', '10-Day Forecast')
       : dailyN === 7
         ? t('weather.daily7', '7-Day Forecast')
         : t('weather.dailyN', '{n}-Day Forecast').replace('{n}', String(dailyN));
-    mods.push(`<div class="weather-mod weather-mod-wide weather-mod-daily"><div class="weather-mod-label">${escapeHtml(dailyTitle)}</div>${dailyN ? chartsApi.dailyBarsHtml(daily, dailyOpts) : '<p class="weather-empty">'+escapeHtml(t('weather.unavailable','Unavailable'))+'</p>'}</div>`);
+    mods.push(`<div class="weather-mod weather-mod-wide weather-mod-daily"><div class="weather-mod-label">${escapeHtml(dailyTitle)}</div>${dailyN ? chartsApi.dailyBarsHtml(displayDaily, dailyOpts) : '<p class="weather-empty">'+escapeHtml(t('weather.unavailable','Unavailable'))+'</p>'}</div>`);
     // Put the forecast people check first ahead of the exploratory measurements.
     // The alert banner, when present, still leads the detail.
     const forecastModules = mods.splice(-2);

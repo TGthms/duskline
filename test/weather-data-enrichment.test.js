@@ -69,3 +69,16 @@ test('daily provider precedence fills gaps without inventing a wider temperature
   assert.deepEqual(Array.from(result.weather.daily.temperature_2m_max),[22,23]);
   assert.deepEqual(Array.from(result.weather.daily.temperature_2m_min),[12,10]);
 });
+
+test('a lone NWS night leaves the daytime forecast available for enrichment', async () => {
+  const data = createDataModule();
+  const night = { startTime: '2026-12-15T18:00:00-05:00', isDaytime: false, temperatureUnit: 'C', temperature: 6 };
+  const pack = data.normalizeNws({ name: 'New York' }, {}, { properties: { periods: [night] } }, {});
+  assert.equal(pack.weather.daily.temperature_2m_max[0], null);
+  await data.enrichWithOpenMeteo(pack, null, { weather: { current: {}, daily: {
+    time: ['2026-12-15'], temperature_2m_max: [16], temperature_2m_min: [8], weather_code: [45]
+  } } });
+  assert.equal(pack.weather.daily.temperature_2m_max[0], 16);
+  assert.equal(pack.weather.daily.temperature_2m_min[0], 6);
+  assert.equal(pack.weather.daily.weather_code[0], 45);
+});
