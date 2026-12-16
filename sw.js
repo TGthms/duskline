@@ -1,4 +1,4 @@
-const CACHE = 'duskline-shell-v121';
+const CACHE = 'duskline-shell-v122';
 const SHELL = [
   './',
   './index.html',
@@ -10,6 +10,7 @@ const SHELL = [
   './assets/vendor/maplibre-gl/LICENSE.txt',
   './src/js/data/legal/packs/en.json',
   './assets/world-land.svg',
+  './assets/sky-clouds.webp',
   './assets/WORLD-MAP-LICENSE.txt',
   './manifest.webmanifest',
   './assets/fonts/public-sans-latin.woff2',

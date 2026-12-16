@@ -53,7 +53,7 @@
     function boltSegment(x0, y0, x1, y1, jag) {
       const pts = [[x0, y0]];
       const dist = Math.hypot(x1 - x0, y1 - y0);
-      const n = Math.max(8, Math.min(18, Math.round(dist / 6)));
+      const n = Math.max(8, Math.min(48, Math.round(dist / 2)));
       for (let i = 1; i < n; i++) {
         const t = i / n;
         pts.push([
@@ -78,8 +78,8 @@
       const NS = 'http://www.w3.org/2000/svg';
       while (svg.firstChild) svg.removeChild(svg.firstChild);
       svg.setAttribute('viewBox', '0 0 240 90');
-      svg.setAttribute('preserveAspectRatio', 'xMidYMin meet');
-      const cloudToCloud = Math.random() < 0.38;
+      svg.setAttribute('preserveAspectRatio', 'none');
+      const cloudToCloud = Math.random() < 0.6;
       let x0;
       let main;
       if (cloudToCloud) {
@@ -87,7 +87,7 @@
         const x1 = Math.max(12, Math.min(228, x0 + randRange(50, 110) * (Math.random() < 0.5 ? -1 : 1)));
         main = boltSegment(x0, randRange(8, 22), x1, randRange(10, 26), 1.8);
       } else {
-        x0 = randRange(40, 200);
+        x0 = Math.random() < .5 ? randRange(30, 72) : randRange(168, 210);
         const x1 = Math.max(20, Math.min(220, x0 + randRange(-28, 28)));
         main = boltSegment(x0, randRange(2, 8), x1, randRange(42, 68), 2.1);
       }
@@ -140,13 +140,12 @@
 
     function armStormFx(host) {
       stopStormFx(host);
-      if (!host || motionLevel() !== 'full') return;
+      if (!host || host.closest('.wx-below-hero') || motionLevel() !== 'full') return;
       if (!host.classList.contains('wx-sky--storm')) return;
       const fire = function () {
         if (!host.classList.contains('wx-sky--storm')) return;
         /* Covered by a sheet on a phone — skip the bolt paint, keep the timer. */
-        if (document.documentElement.classList.contains('wx-sheet-open')
-            && typeof isMobileOrCoarsePointer === 'function' && isMobileOrCoarsePointer()) {
+        if (document.hidden || document.documentElement.classList.contains('wx-sheet-open')) {
           host._wxBolt = window.setTimeout(fire, 1600);
           return;
         }
@@ -162,6 +161,7 @@
           wrap.appendChild(svg);
         }
         const hit = paintBoltSvg(svg);
+        wrap.style.setProperty('--wx-bolt-opacity', Math.random() < .4 ? '0' : '.85');
         wrap.style.setProperty('--wx-bolt-x', hit.x.toFixed(1) + '%');
         wrap.classList.remove('is-flash', 'is-flash-2');
         wrap.classList.add('is-leader');
@@ -175,7 +175,7 @@
             host.classList.remove('wx-sky-flash');
             later(host, 40, function () {
               if (!host.classList.contains('wx-sky--storm')) return;
-              paintBoltSvg(svg);
+              // Return strokes travel along the first channel.
               wrap.classList.add('is-flash-2');
               host.classList.add('wx-sky-flash-soft');
               later(host, 90, function () {
@@ -294,6 +294,40 @@
       return {name:family + (night ? '-night' : '-day'),top:stops[0],bottom:stops[1]};
     }
 
+    function detailLight(el, code, night, opts) {
+      const now = Date.now();
+      const daylight = opts.sunset - opts.sunrise;
+      const solar = daylight > 0 && daylight < 86400000;
+      const progress = solar ? (now - opts.sunrise) / daylight : (opts.hour - 6) / 14;
+      const edge = Math.min(now - opts.sunrise, opts.sunset - now) / 60000;
+      const warmth = solar ? Math.max(0, 1 - Math.abs(edge) / (night ? 42 : 70)) : 0;
+      const east = progress < 0.5;
+      const x = night ? 82 : east ? 14 : 86;
+      const y = night ? 126 : 196 - 88 * Math.sin(Math.PI * Math.max(0, Math.min(1, progress)));
+      el.style.setProperty('--wx-sun-left', x + '%');
+      el.style.setProperty('--wx-sun-top', y + 'px');
+      el.style.setProperty('--wx-sun-size', night ? '36px' : '42px');
+      el.style.setProperty('--wx-horizon', east ? '8%' : '92%');
+      el.style.setProperty('--wx-warmth', (code <= 2 ? warmth : warmth * .22).toFixed(2));
+      el.dataset.light = night ? 'night' : 'day';
+      el.dataset.cover = code === 0 ? 'clear' : code === 1 ? 'thin' : 'cloudy';
+      el.toggleAttribute('data-meteor', night && code === 0 && !warmth && motionFull());
+      if (night) {
+        // Mean synodic phase measured from the January 2000 new moon.
+        const phase = (now - Date.UTC(2000, 0, 6, 18, 14)) / (29.53059 * 86400000);
+        const angle = phase * Math.PI * 2;
+        const limb = [], terminator = [];
+        for (let i = 0; i <= 32; i++) {
+          const t = Math.PI * i / 32;
+          const radius = 50 * Math.sin(t) * Math.sign(Math.sin(angle));
+          const top = 50 - 50 * Math.cos(t);
+          limb.push((50 + radius).toFixed(2) + '% ' + top.toFixed(2) + '%');
+          terminator.unshift((50 + radius * Math.cos(angle)).toFixed(2) + '% ' + top.toFixed(2) + '%');
+        }
+        el.style.setProperty('--wx-phase', 'polygon(' + limb.concat(terminator).join(',') + ')');
+      }
+    }
+
     function applySky(el, code, isoTime, opts) {
       if (!el) return;
       opts = opts || {};
@@ -313,7 +347,9 @@
       }
       const seed = opts.seed != null ? opts.seed : 0;
       const isRow = !!opts.isRow;
-      const s = skyFor(code || 0, hour, seed, opts.night);
+      const unknown = code == null || !Number.isFinite(code);
+      if (unknown) code = 3;
+      const s = skyFor(code, hour, seed, opts.night);
       // Keep labels legible against each city's actual gradient, independent
       // of the page's system appearance.
       function luminance(hex) {
@@ -355,6 +391,7 @@
       el.style.setProperty('--wx-sun-top', pos.top.toFixed(1) + '%');
       el.style.setProperty('--wx-sun-size', pos.size.toFixed(0) + 'px');
       // Per-card cloud offsets so rows don't look stamped
+      if (!isRow && !opts.noOrnaments) detailLight(el, code, night, opts);
       const c1x = ((seed * 17) % 30) - 10;
       const c2x = ((seed * 29) % 40) - 15;
       const c3x = ((seed * 13) % 25) - 8;
@@ -411,10 +448,10 @@
         el.style.setProperty('--wx-fx-opacity', '0');
         el.style.setProperty('--wx-rain-opacity', '0');
         if (isRow || opts.noOrnaments) {
-          paintSkyModeClassOnly(el, code || 0, hour, { isRow: isRow, staticFx: true });
+          paintSkyModeClassOnly(el, code || 0, hour, { isRow: isRow, night, staticFx: true });
         } else {
           paintSkyMode(el, code || 0, isoTime, {
-            hour, seed, isRow, intensity, staticFx: true
+            hour, seed, isRow, intensity, night, staticFx: true
           });
         }
         return;
@@ -451,10 +488,10 @@
       // List rows: mode class + CSS vars only (no ornament DOM — major battery win)
       // Detail: full ornaments + rain when not noOrnaments
       if (isRow || opts.noOrnaments) {
-        paintSkyModeClassOnly(el, code || 0, hour, { isRow: isRow, staticFx: listStatic || isRow });
+        paintSkyModeClassOnly(el, code || 0, hour, { isRow: isRow, night, staticFx: listStatic || isRow });
       } else if (!opts.noOrnaments) {
         paintSkyMode(el, code || 0, isoTime, {
-          hour, seed, isRow, intensity, staticFx: false
+          hour, seed, isRow, intensity, night, staticFx: false
         });
       }
     }
@@ -550,7 +587,7 @@
           <div class="wx-ornament wx-stars wx-stars-c"></div>
           <div class="wx-ornament wx-cloud wx-cloud-1"></div>
           <div class="wx-ornament wx-cloud wx-cloud-2"></div>
-          <div class="wx-ornament wx-cloud wx-cloud-3"></div>
+          <div class="wx-ornament wx-meteor"></div>
           <div class="wx-ornament wx-fog" aria-hidden="true"></div>
           <div class="wx-ornament wx-fog wx-fog-b" aria-hidden="true"></div>
           <div class="wx-ornament wx-fog wx-fog-c" aria-hidden="true"></div>

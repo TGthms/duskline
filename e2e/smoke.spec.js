@@ -899,6 +899,24 @@ test('detail sky mounts layered weather ornaments', async ({ page }) => {
   await expect(page.locator('#weatherDetailSky .wx-fog')).toHaveCount(3);
 });
 
+test('city sky follows local daylight and reserves meteors for clear nights with full motion', async ({ page }) => {
+  await page.goto('/');
+  await page.waitForFunction(() => window.DusklineWeather?.factories.sky);
+  const states = await page.evaluate(() => {
+    const sky = document.getElementById('weatherDetailSky');
+    let motion = 'full';
+    const api = window.DusklineWeather.factories.sky({ motionLevel: () => motion });
+    function check(code, night) {
+      api.applySky(sky, code, null, { hour: 19, night });
+      return [sky.classList.contains('wx-sky--night'), sky.hasAttribute('data-meteor')];
+    }
+    const full = [check(0, true), check(0, false), check(2, true), check(null, true)];
+    motion = 'reduced';
+    return [...full, check(0, true)];
+  });
+  expect(states).toEqual([[true,true], [false,false], [true,false], [false,false], [true,false]]);
+});
+
 test('sun tile is compact on a normal card and rich when wide', async ({ page }) => {
   await page.setViewportSize({ width: 1100, height: 900 });
   await page.goto('/');

@@ -214,6 +214,14 @@
   const detailShareBtn = $('weatherDetailShare');
   const detailSky = $('weatherDetailSky');
   const detailFx = $('weatherDetailFx');
+  if (detailScroll && detailHero && window.IntersectionObserver) {
+    const observer = new IntersectionObserver(([entry]) => {
+      detailEl.classList.toggle('wx-below-hero', !entry.isIntersecting && detailScroll.scrollTop > 0);
+      if (!entry.isIntersecting) skyApi?.pauseStormFx(detailFx);
+      else if (isPageActive() && isDetailVisible()) skyApi?.resumeStormFx(detailFx);
+    }, {root: detailScroll});
+    observer.observe(detailHero);
+  }
   const sheetEl = $('weatherSheet');
   const sheetBody = $('weatherSheetBody');
   const sheetClose = $('weatherSheetClose');
@@ -3118,8 +3126,12 @@
     {
       const hour = localHourForPack(pack);
       const seed = Math.abs(Math.round((c.lat || 0) * 100) + Math.round((c.lon || 0) * 10));
+      const zone = cityTimeZone(pack, c);
+      const solarDay = dailyTodayIndex(daily, zone);
       const skyOpts = {
         hour, seed, isRow: false, night: isNightForPack(pack),
+        sunrise: stampToMs(daily.sunrise?.[solarDay], zone),
+        sunset: stampToMs(daily.sunset?.[solarDay], zone),
         timeZone: cityTimeZone(pack, c),
         precipMm: cur.precipitation,
         windDeg: cur.wind_direction_10m,
@@ -3381,11 +3393,16 @@
 
     const previousStrip = detailMods.querySelector('.weather-hourly');
     const stripScroll = sameOpenCity && previousStrip ? previousStrip.scrollLeft : 0;
-    const focusedHour = sameOpenCity && detailMods.contains(document.activeElement) ? document.activeElement.dataset.hourIndex : null;
+    const focused = sameOpenCity && detailMods.contains(document.activeElement) ? document.activeElement : null;
+    const focusKey = focused && ['hourAt', 'dayDate', 'sheet'].find(key => focused.dataset[key]);
     detailMods.innerHTML = mods.join('');
     const newStrip = detailMods.querySelector('.weather-hourly');
     if (newStrip) {newStrip.scrollLeft=stripScroll;chartsApi.bindHourlyList(newStrip);}
-    if (focusedHour != null) detailMods.querySelector('[data-hour-index="'+CSS.escape(focusedHour)+'"]')?.focus({preventScroll:true});
+    if (focusKey) {
+      const target = Array.from(detailMods.querySelectorAll('button')).find(button =>
+        button.dataset[focusKey] === focused.dataset[focusKey]);
+      target?.focus({preventScroll:true});
+    }
     // Restore any expanded alerts the user had open before this re-render
     if (keepAlertOpen && keepAlertOpen.length) alertsApi.restoreOpenAlertTitles(keepAlertOpen);
     alertsApi.bindAlertCollapseAnimation(detailMods);

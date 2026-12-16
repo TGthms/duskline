@@ -30,7 +30,7 @@ body.duskline .weather-daily { gap: 0; width: 100%; max-width: 640px; margin-inl
 body.duskline .weather-daily-row { min-height: 44px; padding-block: 5px; }
 body.duskline .weather-daily-row + .weather-daily-row { border-top: 1px solid rgba(127,153,175,.15); }
 body.duskline .weather-daily-row:hover { background: rgba(127,153,175,.1); }
-body.duskline .weather-detail-sky .wx-cloud { opacity: .25; }
+
 body.duskline .weather-detail-insight { font-size: 15px; line-height: 1.5; }
 body.duskline .weather-greeting-title { font-size: clamp(1.4rem, 2.6vw, 2rem); max-width: 920px; }
 .weather-alert-status { display: flex; align-items: center; gap: 12px; padding: 14px 18px; border-radius: 16px; background: rgba(8,23,43,.85); color: #eef5ff; font-size: 13px; }
