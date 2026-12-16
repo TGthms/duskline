@@ -76,7 +76,13 @@ export async function poll(env, { now = Date.now(), fetcher = fetch, sender = se
           }
           const point = place.lat + ',' + place.lon;
           if (!grids.has(point)) grids.set(point, fetchAlerts(place, fetcher, now));
-          const alerts = await grids.get(point);
+          let alerts;
+          try {
+            alerts = await grids.get(point);
+          } catch (failure) {
+            error = /^nws_(?:\d+|invalid)$/.test(failure.message) ? failure.message : 'check_failed';
+            continue;
+          }
           for (const alert of alerts) {
             if (!eligible(alert, prefs, now) || alert.expires - Date.now() < 1000) continue;
             if (exhausted()) {

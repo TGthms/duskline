@@ -727,3 +727,16 @@ for (const scheme of ['light','dark']) test('My Sky subscribe hover and focus re
   await button.focus();
   await expect(button).toHaveCSS('color',ink);
 });
+
+test('removing the chosen primary moves following alerts to the remaining favorite', async ({ page }) => {
+  const service = await fixtures(page);
+  await page.addInitScript(() => localStorage.setItem('duskline-weather-mode', 'my-sky'));
+  await page.goto('/');
+  await page.locator('#weatherPushEnroll .weather-push-subscribe').click();
+  await expect(page.locator('#weatherPushEnroll')).toBeHidden();
+  const monitored = () => [...service.records.values()].flatMap(row => row.locations.map(place => place.name));
+  expect(monitored()).toEqual(['Boston']);
+  await page.locator('#weatherManagePlaces').click();
+  await page.locator('.weather-place-clear').filter({ hasText: 'Remove from My Sky' }).click();
+  await expect.poll(monitored).toEqual(['New York']);
+});

@@ -465,3 +465,20 @@ test('critical warnings lead the bounded notification batch', async () => {
     ['extreme', 'severe', 'moderate'],
   );
 });
+
+test('a failed point still allows delivery to other monitored places', async () => {
+  const { db, p, s, env } = await setup();
+  const other = { ...location, name: 'New York', lat: 40.71, lon: -74.01 };
+  await s.save(db, { endpoint, capability: token }, { endpoint, keys: {} },
+    [location, other], p.preferences());
+  const { poll } = await import('../workers/alert-poller/src/poll.js');
+  const sent = [];
+  const result = await poll(env, {
+    fetcher: async url => url.searchParams.get('point').startsWith('42.')
+      ? new Response('', { status: 503 })
+      : Response.json({ features: [warning()] }),
+    sender: async (_, message) => { sent.push(message.data.location); return 201; },
+  });
+  assert.equal(result.failures, 1);
+  assert.deepEqual(sent, ['New York']);
+});

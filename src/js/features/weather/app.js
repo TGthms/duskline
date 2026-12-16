@@ -5113,7 +5113,15 @@
       const city=selectedGreetingCity;
       clear.textContent=t('weather.removeFromMySky','Remove from My Sky')+': '+displayCityName(city);
       clear.addEventListener('click',function () {
-        selectedGreetingCity=null;try{localStorage.removeItem(SELECTED_CITY_KEY);localStorage.removeItem(GREETING_SOURCE_KEY);}catch(error){}
+        try {
+          localStorage.removeItem(SELECTED_CITY_KEY);
+        } catch (error) {
+          reportFavoriteError(t('weather.savedPlacesWriteFailed', 'Could not update saved places.'));
+          return;
+        }
+        selectedGreetingCity = null;
+        getGreetingSourceId();
+        if (pushApi) pushApi.placesChanged();
         refreshListsFromCache({force:true});openPlacesSheet();
         notify(t('weather.notice.removed','Removed from My Sky'),null,function () {saveGreetingCity(city);saveGreetingSource('city:'+cityKey(city));refreshListsFromCache({force:true});if(sheetIntentOpen && activeSheetKind==='places') openPlacesSheet();});
       });sheetBody.append(clear);
