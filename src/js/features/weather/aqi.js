@@ -284,10 +284,12 @@
       ? [['0', 0], ['20', 20], ['40', 40], ['60', 60], ['80', 80], ['100+', 100]]
       : [['0', 0], ['50', 50], ['100', 100], ['150', 150], ['200', 200], ['300', 300], ['500+', 500]];
     const scaleMax = eu ? 100 : 500;
-    const marker = Math.max(1.5, Math.min(98.5, pct));
+    // The open-ended European band occupies the final sixth of the track.
+    const marker = eu && v > scaleMax ? 100 * 5.5 / 6
+      : Math.max(1.5, Math.min(98.5, eu ? pct * 5 / 6 : pct));
     const tickHtml = thresholds.map(function (tick, index) {
-      const position = Math.min(100, tick[1] / scaleMax * 100);
-      const edgeClass = index === 0 ? ' is-start' : (index === thresholds.length - 1 ? ' is-end' : '');
+      const position = eu ? index / colors.length * 100 : tick[1] / scaleMax * 100;
+      const edgeClass = index === 0 ? ' is-start' : (!eu && index === thresholds.length - 1 ? ' is-end' : '');
       return `<span class="${edgeClass.trim()}" style="left:${position}%">${tick[0]}</span>`;
     }).join('');
     return `<div class="wx-aqi-scale" aria-hidden="true">

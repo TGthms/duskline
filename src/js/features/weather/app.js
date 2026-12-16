@@ -3294,7 +3294,7 @@
     const sr = dailyFieldAt(daily, 'sunrise', dayIdx);
     const ss = dailyFieldAt(daily, 'sunset', dayIdx);
     const sunTz = (pack.weather && pack.weather.timezone) || (c && c.tz) || undefined;
-    const sunViz = chartsApi.sunArcSvg(sr, ss, true, sunTz);
+    const sunViz = chartsApi.sunArcSvg(sr, ss, true, sunTz, daily.sunrise?.[dayIdx + 1], c.lat);
     const sunTitle = (function () {
       try {
         if (chartsApi && typeof chartsApi.sunPathGeometry === 'function') {
@@ -3814,14 +3814,6 @@
       body += aqiBarHtml(aqi, false, scale);
       const description = aqiDescription(aqi, scale);
       if (description) body += `<p class="wx-sheet-context wx-sheet-aqi-description">${escapeHtml(description)}</p>`;
-      if (pack.air && pack.air.current) {
-        const pm = pack.air.current.pm2_5;
-        const pm10 = pack.air.current.pm10;
-        body += `<div class="wx-sheet-stats">
-          <div class="wx-sheet-stat"><span class="wx-sheet-stat-lab">PM2.5</span><span class="wx-sheet-stat-val">${pm != null ? pm.toFixed(1) : '—'} µg/m³</span></div>
-          <div class="wx-sheet-stat"><span class="wx-sheet-stat-lab">PM10</span><span class="wx-sheet-stat-val">${pm10 != null ? pm10.toFixed(1) : '—'} µg/m³</span></div>
-        </div>`;
-      }
       body += `<div id="wxAqiExtended">${aqiExtendedHtml(pack.air, scale)}</div>`;
       body += aqiOutlookHtml(pack.air, scale, chartTz, !(pack.air && pack.air._detailFetchedAt));
     } else if (kind === 'precip') {
@@ -3839,7 +3831,7 @@
       const sunIdx = dailyTodayIndex(daily, chartTz);
       const sr = dailyFieldAt(daily, 'sunrise', sunIdx);
       const ss = dailyFieldAt(daily, 'sunset', sunIdx);
-      body += chartsApi.buildSunDaySheet(sr, ss, chartTz);
+      body += chartsApi.buildSunDaySheet(sr, ss, chartTz, daily.sunrise?.[sunIdx + 1], pack.city.lat);
     } else if (kind === 'vis') {
       body += `<div class="wx-sheet-hero">
         <div class="weather-chart-readout">${escapeHtml(fmtVis(cur.visibility))}</div>

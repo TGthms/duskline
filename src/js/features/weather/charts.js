@@ -157,7 +157,7 @@
         const c0 = tempToBarColor(lo);
         const c1 = tempToBarColor(hi);
         const barBg = 'linear-gradient(90deg,' + c0 + ',' + c1 + ')';
-        const icon = condIcon(codes[i] || 0, false);
+        const icon = condIcon(codes[i], false);
         let fullDate = day;
         try {
           fullDate = new Intl.DateTimeFormat(localeTag(), {
@@ -1078,11 +1078,8 @@
       const afterSet = now > set;
       const isDay = !beforeRise && !afterSet;
       // Next sunrise for “until sunrise” after set (handle overnight)
-      let nextRise = rise;
-      if (afterSet) nextRise = rise + dayMs;
-      else if (beforeRise) nextRise = rise;
       return {
-        now: now, rise: rise, set: set, nextRise: nextRise,
+        now: now, rise: rise, set: set,
         day0: pathDay0, dayMs: dayMs,
         pts: pts, line: line, area: area, horizonY: horizonY,
         curX: curX, curY: curY, curElev: curElev,
@@ -1091,17 +1088,30 @@
       };
     }
 
+    // Hour angle between apparent sunrise (-0.833°) and civil twilight (-6°).
+    // Anchor the offset to the provider's events so local terrain and zone stay consistent.
+    function twilightOffset(rise, latitude) {
+      if (!Number.isFinite(latitude)) return NaN;
+      const radians = Math.PI / 180;
+      const day = (rise - Date.UTC(new Date(rise).getUTCFullYear(), 0, 1)) / 86400000;
+      const declination = 23.44 * radians * Math.sin(2 * Math.PI * (day - 79) / 365.2422);
+      const lat = latitude * radians;
+      const angle = elevation => Math.acos((Math.sin(elevation * radians) -
+        Math.sin(lat) * Math.sin(declination)) / (Math.cos(lat) * Math.cos(declination)));
+      return (angle(-6) - angle(-.833)) * 43200000 / Math.PI;
+    }
+
     /**
      * Sun module: compact clock (normal tiles) + path/stats (wide tiles).
      * CSS container queries pick which block is shown from card width.
      */
-    function sunArcSvg(sunriseIso, sunsetIso, compact, timeZone) {
+    function sunArcSvg(sunriseIso, sunsetIso, compact, timeZone, tomorrow, latitude) {
       if (!sunriseIso || !sunsetIso) return '<span class="weather-sun-unavailable">' + escapeHtml(t('weather.sunUnavailable', 'Sun times unavailable')) + '</span>';
       const W = compact ? 320 : 340;
       const H = compact ? 88 : 110;
       const g = sunPathGeometry(sunriseIso, sunsetIso, W, H, 8, 8, 12, 14, timeZone);
       const heroIsSunset = g.isDay;
-      const heroIso = heroIsSunset ? sunsetIso : sunriseIso;
+      const heroIso = heroIsSunset ? sunsetIso : g.afterSet ? tomorrow : sunriseIso;
       const heroLabel = heroIsSunset
         ? t('weather.sunset', 'Sunset')
         : t('weather.sunrise', 'Sunrise');
@@ -1109,7 +1119,7 @@
         ? t('weather.sunrise', 'Sunrise')
         : t('weather.sunset', 'Sunset');
       const otherIso = heroIsSunset ? sunriseIso : sunsetIso;
-      const TW = 35 * 60 * 1000;
+      const TW = twilightOffset(g.rise, latitude);
       const firstLight = g.rise - TW;
       const lastLight = g.set + TW;
       const daylight = g.set - g.rise;
@@ -1120,7 +1130,8 @@
         remainVal = formatDurationMs(Math.max(0, g.rise - g.now));
       } else if (g.afterSet) {
         remainLab = t('weather.untilSunrise', 'Until sunrise');
-        remainVal = formatDurationMs(Math.max(0, (g.nextRise || (g.rise + 24 * 3600000)) - g.now));
+        const nextRise = tomorrow && wallClockInZoneToUtcMs(tomorrow, timeZone);
+        remainVal = nextRise > g.now ? formatDurationMs(nextRise - g.now) : '—';
       }
       const fmtMs = function (ms) {
         if (!Number.isFinite(ms)) return '—';
@@ -1190,17 +1201,20 @@
     }
 
     /** Full-day sun path chart + metrics (Apple-inspired). No Y-axis — path is symbolic. */
-    function buildSunDaySheet(sunriseIso, sunsetIso, timeZone) {
+    function buildSunDaySheet(sunriseIso, sunsetIso, timeZone, tomorrow, latitude) {
       if (!sunriseIso || !sunsetIso) return '<p role="status">' + escapeHtml(t('weather.sunUnavailable', 'Sun times unavailable')) + '</p>';
       const W = 340, H = 190, padL = 8, padR = 8, padT = 10, padB = 26;
       const g = sunPathGeometry(sunriseIso, sunsetIso, W, H, padL, padR, padT, padB, timeZone);
-      const TW = 35 * 60 * 1000;
+      const TW = twilightOffset(g.rise, latitude);
       const firstLight = g.rise - TW;
       const lastLight = g.set + TW;
       const daylight = g.set - g.rise;
       // Day → hero Sunset; Night → hero Sunrise
       const heroIsSunset = g.isDay;
-      const heroIso = heroIsSunset ? sunsetIso : sunriseIso;
+      const heroIso = heroIsSunset ? sunsetIso : g.afterSet ? tomorrow : sunriseIso;
+      const eventDate = g.afterSet && tomorrow ? wallClockInZoneToUtcMs(tomorrow, timeZone) : NaN;
+      const dayLabel = Number.isFinite(eventDate)
+        ? new Intl.DateTimeFormat(localeTag(), {weekday:'long', timeZone}).format(eventDate) : '';
       const heroTitle = heroIsSunset
         ? t('weather.sunset', 'Sunset')
         : t('weather.sunrise', 'Sunrise');
@@ -1211,7 +1225,8 @@
         remainVal = formatDurationMs(Math.max(0, g.rise - g.now));
       } else if (g.afterSet) {
         remainLab = t('weather.untilSunrise', 'Until sunrise');
-        remainVal = formatDurationMs(Math.max(0, (g.nextRise || (g.rise + 24 * 3600000)) - g.now));
+        const nextRise = tomorrow && wallClockInZoneToUtcMs(tomorrow, timeZone);
+        remainVal = nextRise > g.now ? formatDurationMs(nextRise - g.now) : '—';
       } else {
         remainLab = t('weather.untilSunset', 'Until sunset');
         remainVal = formatDurationMs(Math.max(0, g.set - g.now));
@@ -1224,8 +1239,8 @@
       }).join('');
 
       let html = `<div class="wx-sheet-hero">
-        <div class="weather-mod-label">${escapeHtml(heroTitle)}</div>
-        <div class="weather-chart-readout">${escapeHtml(formatClock(heroIso))}</div>
+        <div class="weather-mod-label">${escapeHtml([heroTitle, dayLabel].filter(Boolean).join(' · '))}</div>
+        <div class="weather-chart-readout">${escapeHtml(formatClock(heroIso, timeZone))}</div>
         <div class="weather-chart-sub">${escapeHtml(remainLab)}: ${escapeHtml(remainVal)}</div>
       </div>`;
       html += `<div class="weather-chart-card wx-sun-day-card">
@@ -1259,9 +1274,9 @@
       const solarNoonMs = g.rise + (g.set - g.rise) / 2;
       const rows = [
         [t('weather.firstLight', 'First Light'), fmtMs(firstLight)],
-        [t('weather.sunrise', 'Sunrise'), formatClock(sunriseIso)],
+        [t('weather.sunrise', 'Sunrise'), formatClock(sunriseIso, timeZone)],
         [t('weather.solarNoon', 'Solar Noon'), fmtMs(solarNoonMs)],
-        [t('weather.sunset', 'Sunset'), formatClock(sunsetIso)],
+        [t('weather.sunset', 'Sunset'), formatClock(sunsetIso, timeZone)],
         [t('weather.lastLight', 'Last Light'), fmtMs(lastLight)],
         [t('weather.totalDaylight', 'Total Daylight'), formatDurationMs(daylight)]
       ];
