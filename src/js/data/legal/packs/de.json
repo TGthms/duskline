@@ -30,5 +30,11 @@
   "legal.terms.p5": "Diese Bedingungen können mit der Weiterentwicklung der App überarbeitet werden. Die weitere Nutzung nach dem Gültigkeitsdatum bedeutet, dass Sie die aktualisierten Bedingungen akzeptieren.",
   "legal.privacy.map": "Kartenkachelanfragen senden den sichtbaren Kartenausschnitt und die Zoomstufe an OpenFreeMap. Anfragen für Vorhersagekacheln gehen an duskline und können den sichtbaren Kartenausschnitt, die Zoomstufe, die Ebene und die Vorhersagestunde enthalten. Für die Luftqualität und bei fehlenden Vorhersagekacheln sendet die Karte ein Raster von Stichprobenkoordinaten an Open-Meteo.",
   "legal.privacy.pushTitle": "Benachrichtigungen",
-  "legal.privacy.push": "Beim Aktivieren speichert duskline Orte und Push-Abonnement 90 Tage auf seinem Server; die Nutzung verlängert diese Frist. Ausschalten löscht den Eintrag."
+  "legal.privacy.push": "Beim Aktivieren speichert duskline Orte und Push-Abonnement 90 Tage auf seinem Server; die Nutzung verlängert diese Frist. Ausschalten löscht den Eintrag.",
+  "legal.privacy.search": "Open-Meteo erhält Suchtext und Sprache. Vorhersagelinks enthalten Koordinaten. Zuletzt besuchte Orte nutzen lokale Vorhersagen, die jünger als sieben Tage sind.",
+  "legal.privacy.delivery": "Der Server speichert Push-Endpunkt, öffentlichen Schlüssel, Authentifizierungsgeheimnis und Filter. Der Zustellverlauf bleibt sieben Tage gespeichert. Temporäre IP-Hashwerte begrenzen Anfragen.",
+  "legal.terms.coverage": "Hintergrundwarnungen gibt es nur für Orte in den USA. Die Zustellung kann sich verzögern oder ausfallen. Karten zeigen Prognosewerte.",
+  "legal.licenses.forecast": "Umprojizierte und eingefärbte Vorhersagen",
+  "legal.licenses.app": "App und eigene Wetterwarn- und Regensymbole",
+  "legal.licenses.adjusted": "Bildausschnitt und Farbe angepasst"
 }

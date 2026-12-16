@@ -30,5 +30,11 @@
   "legal.terms.p5": "Näitä ehtoja voidaan tarkistaa sovelluksen kehittyessä. Jatkuva käyttö voimaantulopäivän jälkeen merkitsee päivitettyjen ehtojen hyväksymistä.",
   "legal.privacy.map": "Karttaruutupyynnöt lähettävät näkyvän kartta-alueen ja zoomaustason OpenFreeMapille. Ennustekarttaruutujen pyynnöt lähetetään dusklineen, ja ne voivat sisältää näkyvän alueen, zoomaustason, karttatason ja ennustetunnin. Ilmanlaatutietoja varten ja ennustekarttaruutujen puuttuessa kartta lähettää näytekoordinaattien ruudukon Open-Meteoon.",
   "legal.privacy.pushTitle": "Ilmoitukset",
-  "legal.privacy.push": "Käyttöönotto tallentaa paikat ja tilauksen duskline-palvelimelle 90 päiväksi; käyttö uusii ajan. Poistaminen käytöstä poistaa tietueen."
+  "legal.privacy.push": "Käyttöönotto tallentaa paikat ja tilauksen duskline-palvelimelle 90 päiväksi; käyttö uusii ajan. Poistaminen käytöstä poistaa tietueen.",
+  "legal.privacy.search": "Open-Meteo saa hakutekstin ja kielen. Ennustelinkit sisältävät koordinaatit. Viimeisimmät paikat käyttävät alle seitsemän päivää vanhoja paikallisia ennusteita.",
+  "legal.privacy.delivery": "Palvelin tallentaa ilmoitusosoitteen, julkisen avaimen, todennussalaisuuden ja suodattimet. Lähetyshistoria säilyy seitsemän päivää. Väliaikaiset IP-tiivisteet rajoittavat pyyntöjä.",
+  "legal.terms.coverage": "Taustahälytykset koskevat vain Yhdysvaltoja. Toimitus voi viivästyä tai epäonnistua. Karttatasot näyttävät arvioita.",
+  "legal.licenses.forecast": "Uudelleen projisoidut ja väritetyt ennusteet",
+  "legal.licenses.app": "Sovellus ja alkuperäiset säävaroitus- ja sadekuvakkeet",
+  "legal.licenses.adjusted": "Rajausta ja väriä muokattu"
 }

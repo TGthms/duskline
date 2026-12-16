@@ -30,5 +30,11 @@
   "legal.terms.p5": "Ezek a feltételek az alkalmazás fejlődésével módosulhatnak. A hatálybalépési dátum utáni további használat a frissített feltételek elfogadását jelenti.",
   "legal.privacy.map": "A térképcsempe-kérések elküldik a látható térképterületet és a nagyítási szintet az OpenFreeMap szolgáltatásnak. Az előrejelzési csempék kérései a duskline-hoz kerülnek, és tartalmazhatják a látható területet, a nagyítási szintet, a réteget és az előrejelzés óráját. A levegőminőség megjelenítéséhez és az előrejelzési csempék hiányában a térkép mintavételezett koordinátarácsot küld az Open-Meteo szolgáltatásnak.",
   "legal.privacy.pushTitle": "Értesítések",
-  "legal.privacy.push": "Bekapcsoláskor a duskline 90 napig tárolja a helyeket és a feliratkozást a szerveren; a használat meghosszabbítja ezt. Kikapcsoláskor törli a bejegyzést."
+  "legal.privacy.push": "Bekapcsoláskor a duskline 90 napig tárolja a helyeket és a feliratkozást a szerveren; a használat meghosszabbítja ezt. Kikapcsoláskor törli a bejegyzést.",
+  "legal.privacy.search": "Az Open-Meteo megkapja a keresést és a nyelvet. Az előrejelzési hivatkozások koordinátákat tartalmaznak. A legutóbbi helyek hét napnál frissebb helyi előrejelzéseket használnak.",
+  "legal.privacy.delivery": "A szerver tárolja a push címet, a nyilvános kulcsot, a hitelesítési titkot és a szűrőket. A küldési előzményeket hét napig őrzi. Ideiglenes IP-kivonatok korlátozzák a kéréseket.",
+  "legal.terms.coverage": "A háttérriasztások csak az USA területén érvényesek. A kézbesítés késhet vagy meghiúsulhat. A térképrétegek becsléseket mutatnak.",
+  "legal.licenses.forecast": "Átvetített és színezett előrejelzések",
+  "legal.licenses.app": "Az alkalmazás és az eredeti riasztás- és esőikonok",
+  "legal.licenses.adjusted": "Módosított képkivágás és szín"
 }

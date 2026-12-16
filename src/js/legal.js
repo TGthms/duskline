@@ -5,7 +5,7 @@
   var codes = window.DUSKLINE_LANG_CODES || locales.map(function (item) { return item[0]; });
   var page = document.body && document.body.dataset.legalPage;
   var select = document.getElementById('dusklineLanguage');
-  var EFFECTIVE = new Date(page === 'privacy' ? '2026-12-02T00:00:00Z' : '2026-08-27T00:00:00Z');
+  var EFFECTIVE = new Date('2026-12-15T00:00:00Z');
   var REPO = '<a href="https://github.com/TGthms/duskline" rel="noreferrer">github.com/TGthms/duskline</a>';
   var applySeq = 0;
 
@@ -49,7 +49,7 @@
     try {
       return new Intl.DateTimeFormat(tag, { year: 'numeric', month: 'long', day: 'numeric', timeZone: 'UTC' }).format(EFFECTIVE);
     } catch (e) {
-      return page === 'privacy' ? 'December 2, 2026' : 'August 27, 2026';
+      return 'December 15, 2026';
     }
   }
 

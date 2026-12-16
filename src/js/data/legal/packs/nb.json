@@ -30,5 +30,11 @@
   "legal.terms.p5": "Disse vilkårene kan revideres etter hvert som appen utvikles. Fortsatt bruk etter ikrafttredelsesdatoen betyr at du godtar de oppdaterte vilkårene.",
   "legal.privacy.map": "Kartforespørsler sender det synlige kartområdet og zoomnivået til OpenFreeMap. Forespørsler om prognosefliser går til duskline og kan inneholde det synlige området, zoomnivået, laget og prognosetimen. For luftkvalitet og når prognosefliser ikke er tilgjengelige, sender kartet et rutenett med utvalgte koordinater til Open-Meteo.",
   "legal.privacy.pushTitle": "Varslinger",
-  "legal.privacy.push": "Aktivering lagrer steder og abonnement på duskline-serveren i 90 dager, fornyet ved bruk. Deaktivering sletter oppføringen."
+  "legal.privacy.push": "Aktivering lagrer steder og abonnement på duskline-serveren i 90 dager, fornyet ved bruk. Deaktivering sletter oppføringen.",
+  "legal.privacy.search": "Open-Meteo mottar søketekst og språk. Værlenker inneholder koordinater. Nylige steder bruker lokale prognoser som er under sju dager gamle.",
+  "legal.privacy.delivery": "Serveren lagrer pushadresse, offentlig nøkkel, autentiseringshemmelighet og filtre. Leveringshistorikken lagres i sju dager. Midlertidige IP-hasher begrenser forespørsler.",
+  "legal.terms.coverage": "Bakgrunnsvarsler gjelder bare steder i USA. Leveringen kan bli forsinket eller utebli. Kartlag viser anslag.",
+  "legal.licenses.forecast": "Omprojiserte og fargelagte prognoser",
+  "legal.licenses.app": "Appen og de originale ikonene for værvarsler og regn",
+  "legal.licenses.adjusted": "Tilpasset utsnitt og farge"
 }

@@ -30,5 +30,11 @@
   "legal.terms.p5": "Ketentuan ini dapat direvisi seiring perkembangan aplikasi. Penggunaan berkelanjutan setelah tanggal berlaku berarti Anda menerima ketentuan yang diperbarui.",
   "legal.privacy.map": "Permintaan ubin peta mengirim area peta yang terlihat dan tingkat zoom ke OpenFreeMap. Permintaan ubin prakiraan dikirim ke duskline dan dapat mencakup area yang terlihat, tingkat zoom, lapisan, dan jam prakiraan. Untuk kualitas udara dan saat ubin prakiraan tidak tersedia, peta mengirim kisi koordinat sampel ke Open-Meteo.",
   "legal.privacy.pushTitle": "Notifikasi",
-  "legal.privacy.push": "Mengaktifkan akan menyimpan tempat dan langganan di server duskline selama 90 hari, diperbarui saat aplikasi digunakan. Menonaktifkan menghapus catatan."
+  "legal.privacy.push": "Mengaktifkan akan menyimpan tempat dan langganan di server duskline selama 90 hari, diperbarui saat aplikasi digunakan. Menonaktifkan menghapus catatan.",
+  "legal.privacy.search": "Open-Meteo menerima teks dan bahasa pencarian. Tautan prakiraan memuat koordinat. Tempat terbaru menggunakan prakiraan lokal berusia kurang dari tujuh hari.",
+  "legal.privacy.delivery": "Server menyimpan alamat push, kunci publik, rahasia autentikasi dan filter. Riwayat pengiriman disimpan tujuh hari. Hash IP sementara membatasi permintaan.",
+  "legal.terms.coverage": "Peringatan latar belakang hanya mencakup AS. Pengiriman bisa terlambat atau gagal. Lapisan peta menampilkan perkiraan.",
+  "legal.licenses.forecast": "Prakiraan yang diproyeksikan ulang dan diwarnai",
+  "legal.licenses.app": "Aplikasi dan ikon asli peringatan cuaca dan hujan",
+  "legal.licenses.adjusted": "Bingkai dan warna disesuaikan"
 }

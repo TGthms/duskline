@@ -30,5 +30,11 @@
   "legal.terms.p5": "Ces conditions peuvent être révisées à mesure que l’application évolue. Continuer à l’utiliser après la date d’entrée en vigueur vaut acceptation des conditions mises à jour.",
   "legal.privacy.map": "Les demandes de tuiles envoient à OpenFreeMap la zone visible et le niveau de zoom. Les demandes de tuiles de prévision sont envoyées à duskline et peuvent inclure la zone visible, le niveau de zoom, la couche et l’heure de prévision. Pour la qualité de l’air et lorsque les tuiles de prévision sont indisponibles, la carte envoie à Open-Meteo une grille de coordonnées échantillonnées.",
   "legal.privacy.pushTitle": "Notifications",
-  "legal.privacy.push": "L’activation enregistre vos lieux et votre abonnement sur le serveur de duskline pendant 90 jours, renouvelés à l’utilisation. La désactivation supprime cet enregistrement."
+  "legal.privacy.push": "L’activation enregistre vos lieux et votre abonnement sur le serveur de duskline pendant 90 jours, renouvelés à l’utilisation. La désactivation supprime cet enregistrement.",
+  "legal.privacy.search": "Open-Meteo reçoit le texte et la langue de la recherche. Les liens de prévision incluent les coordonnées. Les lieux récents utilisent les prévisions locales de moins de sept jours.",
+  "legal.privacy.delivery": "Le serveur conserve l’adresse de notification, la clé publique, le secret d’authentification et les filtres. L’historique des envois est conservé sept jours. Des empreintes IP temporaires limitent les requêtes.",
+  "legal.terms.coverage": "Les alertes en arrière-plan couvrent uniquement les États-Unis. Leur envoi peut être retardé ou échouer. Les cartes présentent des estimations.",
+  "legal.licenses.forecast": "Prévisions reprojetées et colorisées",
+  "legal.licenses.app": "Application et icônes originales d’alerte météo et de pluie",
+  "legal.licenses.adjusted": "Cadrage et couleur adaptés"
 }

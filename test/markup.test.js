@@ -39,7 +39,7 @@ test('no page ships an inline script', () => {
     assert.ok(boot > -1 && styles.length > 0 && boot < html.indexOf(styles[0]), `${page}: boot.js must precede stylesheets`);
     const expected = page === 'index.html'
       ? STYLESHEETS.slice(0, -1).concat('src/css/weather-map.css', STYLESHEETS[STYLESHEETS.length - 1], 'src/css/weather-product.css', 'src/css/weather-interactions.css','src/css/weather-shell.css')
-      : STYLESHEETS;
+      : STYLESHEETS.filter(file => !['src/css/weather.css','src/css/weather-app.css','src/css/tools-miniapp.css'].includes(file));
     assert.deepEqual(styles, expected, `${page}: preserve direct stylesheet order`);
   }
   assert.match(read('index.html'), /src\/js\/sw-register\.js/, 'index.html must register the service worker from a file');

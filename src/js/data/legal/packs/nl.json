@@ -30,5 +30,11 @@
   "legal.terms.p5": "Deze voorwaarden kunnen worden herzien naarmate de app evolueert. Voortgezet gebruik na de ingangsdatum betekent dat je de bijgewerkte voorwaarden accepteert.",
   "legal.privacy.map": "Kaarttegelverzoeken sturen het zichtbare kaartgebied en zoomniveau naar OpenFreeMap. Verzoeken om voorspellingstegels gaan naar duskline en kunnen het zichtbare gebied, het zoomniveau, de kaartlaag en het uur van de voorspelling bevatten. Voor luchtkwaliteit en wanneer er geen voorspellingstegels beschikbaar zijn, stuurt de kaart een raster van bemonsterde coördinaten naar Open-Meteo.",
   "legal.privacy.pushTitle": "Meldingen",
-  "legal.privacy.push": "Inschakelen bewaart je plaatsen en abonnement 90 dagen op de server van duskline, verlengd bij gebruik. Uitschakelen verwijdert het record."
+  "legal.privacy.push": "Inschakelen bewaart je plaatsen en abonnement 90 dagen op de server van duskline, verlengd bij gebruik. Uitschakelen verwijdert het record.",
+  "legal.privacy.search": "Open-Meteo ontvangt de zoektekst en taal. Links naar prognoses bevatten coördinaten. Recente plaatsen gebruiken lokaal bewaarde prognoses van minder dan zeven dagen oud.",
+  "legal.privacy.delivery": "De server bewaart het pushadres, de openbare sleutel, het authenticatiegeheim en filters. De verzendgeschiedenis blijft zeven dagen bewaard. Tijdelijke IP-hashes beperken verzoeken.",
+  "legal.terms.coverage": "Achtergrondmeldingen gelden alleen voor locaties in de VS. Bezorging kan vertragen of mislukken. Kaartlagen tonen schattingen.",
+  "legal.licenses.forecast": "Opnieuw geprojecteerde en ingekleurde prognoses",
+  "legal.licenses.app": "App en originele pictogrammen voor weerwaarschuwingen en regen",
+  "legal.licenses.adjusted": "Uitsnede en kleur aangepast"
 }

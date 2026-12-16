@@ -30,5 +30,11 @@
   "legal.terms.p5": "These terms may be revised as the app evolves. Continued use after the effective date means you accept the updated terms.",
   "legal.privacy.map": "Map tile requests send the visible map area and zoom level to OpenFreeMap. Forecast tile requests go to duskline and may include the visible area, zoom level, layer, and forecast hour. For air quality and when forecast tiles are unavailable, the map sends a sampled grid of coordinates to Open-Meteo.",
   "legal.privacy.pushTitle": "Notifications",
-  "legal.privacy.push": "Enabling notifications stores your selected places and subscription securely on duskline’s server for 90 days, renewed when you use the app. Turning notifications off removes the server record."
+  "legal.privacy.push": "Enabling notifications stores your selected places and subscription securely on duskline’s server for 90 days, renewed when you use the app. Turning notifications off removes the server record.",
+  "legal.privacy.search": "Open-Meteo receives search text and language. Forecast links include coordinates. Recent places use local forecasts less than seven days old.",
+  "legal.privacy.delivery": "The server stores the push endpoint, public key, authentication secret and filters. Delivery history is kept for seven days. Temporary IP hashes limit requests.",
+  "legal.terms.coverage": "Background alerts cover US locations only. Delivery may be delayed or fail. Map layers show forecast estimates.",
+  "legal.licenses.forecast": "Reprojected and colorized forecasts",
+  "legal.licenses.app": "The app and original weather alert and rain glyphs",
+  "legal.licenses.adjusted": "Adjusted framing and color"
 }

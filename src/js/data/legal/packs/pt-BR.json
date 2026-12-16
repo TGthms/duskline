@@ -30,5 +30,11 @@
   "legal.terms.p5": "Estes termos podem ser revisados conforme o app evolui. O uso contínuo após a data de vigência significa que você aceita os termos atualizados.",
   "legal.privacy.map": "As solicitações de mapas enviam ao OpenFreeMap a área visível e o nível de zoom. As solicitações de blocos de previsão vão para o duskline e podem incluir a área visível, o nível de zoom, a camada e a hora da previsão. Para a qualidade do ar e quando os blocos de previsão estão indisponíveis, o mapa envia ao Open-Meteo uma grade de coordenadas amostradas.",
   "legal.privacy.pushTitle": "Notificações",
-  "legal.privacy.push": "Ao ativar, duskline armazena locais e assinatura no servidor por 90 dias, renovados ao usar o app. Desativar remove o registro."
+  "legal.privacy.push": "Ao ativar, duskline armazena locais e assinatura no servidor por 90 dias, renovados ao usar o app. Desativar remove o registro.",
+  "legal.privacy.search": "O Open-Meteo recebe o texto e o idioma da busca. Os links de previsão incluem coordenadas. Os locais recentes usam previsões locais com menos de sete dias.",
+  "legal.privacy.delivery": "O servidor armazena o endereço de envio, a chave pública, o segredo de autenticação e os filtros. O histórico de envios é mantido por sete dias. Hashes temporários de IP limitam as solicitações.",
+  "legal.terms.coverage": "Os alertas em segundo plano cobrem apenas os EUA. A entrega pode atrasar ou falhar. Os mapas mostram estimativas.",
+  "legal.licenses.forecast": "Previsões reprojetadas e coloridas",
+  "legal.licenses.app": "Aplicativo e ícones originais de alertas meteorológicos e chuva",
+  "legal.licenses.adjusted": "Enquadramento e cor ajustados"
 }

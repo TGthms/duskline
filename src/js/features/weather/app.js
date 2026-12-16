@@ -3389,7 +3389,8 @@
     const placeStr = placeBits.filter((x, i, a) => a.indexOf(x) === i).join(', ');
     const forLine = t('weather.forLocation', 'Weather for {place}').replace('{place}', placeStr);
     const provider=pack.source === 'nws+om' ? 'NWS · Open-Meteo' : pack.source === 'nws' ? 'NWS' : 'Open-Meteo';
-    mods.push(`<p class="weather-detail-attrib">${escapeHtml(forLine)} · ${provider}</p>`);
+    const credit = provider.replace('Open-Meteo', '<a href="https://open-meteo.com/" target="_blank" rel="noopener noreferrer">Open-Meteo</a>');
+    mods.push(`<p class="weather-detail-attrib">${escapeHtml(forLine)} · ${credit}</p>`);
 
     const previousStrip = detailMods.querySelector('.weather-hourly');
     const stripScroll = sameOpenCity && previousStrip ? previousStrip.scrollLeft : 0;

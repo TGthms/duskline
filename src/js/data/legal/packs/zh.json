@@ -30,5 +30,11 @@
   "legal.terms.p5": "随着应用演进，本条款可能会修订。生效日期之后继续使用，即表示您接受更新后的条款。",
   "legal.privacy.map": "地图瓦片请求会将可见地图区域和缩放级别发送至 OpenFreeMap。预报瓦片请求会发送至 duskline，可能包括可见区域、缩放级别、图层和预报时刻。显示空气质量或预报瓦片不可用时，地图会向 Open-Meteo 发送采样坐标网格。",
   "legal.privacy.pushTitle": "通知",
-  "legal.privacy.push": "开启通知后，duskline 会在服务器上保存所选地点和推送订阅信息 90 天，使用应用时续期。关闭通知会删除该记录。"
+  "legal.privacy.push": "开启通知后，duskline 会在服务器上保存所选地点和推送订阅信息 90 天，使用应用时续期。关闭通知会删除该记录。",
+  "legal.privacy.search": "搜索词和语言会发送给 Open-Meteo。预报链接包含坐标。最近访问的地点使用本地保存未满七天的预报。",
+  "legal.privacy.delivery": "服务器保存推送地址、公钥、认证密钥和筛选条件。发送记录保留七天。系统使用临时 IP 哈希值限制请求频率。",
+  "legal.terms.coverage": "后台预警仅覆盖美国境内，可能延迟或无法送达。地图图层显示预报估算值。",
+  "legal.licenses.forecast": "经投影转换和着色的预报",
+  "legal.licenses.app": "应用及原创天气预警和降雨图标",
+  "legal.licenses.adjusted": "调整了取景和颜色"
 }

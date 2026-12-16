@@ -30,5 +30,11 @@
   "legal.terms.p5": "Niniejsze warunki mogą być rewidowane wraz z rozwojem aplikacji. Dalsze korzystanie po dacie wejścia w życie oznacza akceptację zaktualizowanych warunków.",
   "legal.privacy.map": "Żądania kafelków wysyłają do OpenFreeMap widoczny obszar mapy i poziom powiększenia. Żądania kafelków prognozy trafiają do duskline i mogą zawierać widoczny obszar, poziom powiększenia, warstwę i godzinę prognozy. W przypadku jakości powietrza oraz braku kafelków prognozy mapa przesyła do Open-Meteo siatkę próbkowanych współrzędnych.",
   "legal.privacy.pushTitle": "Powiadomienia",
-  "legal.privacy.push": "Włączenie zapisuje miejsca i subskrypcję na serwerze duskline na 90 dni, odnawiane podczas używania aplikacji. Wyłączenie usuwa rekord."
+  "legal.privacy.push": "Włączenie zapisuje miejsca i subskrypcję na serwerze duskline na 90 dni, odnawiane podczas używania aplikacji. Wyłączenie usuwa rekord.",
+  "legal.privacy.search": "Open-Meteo otrzymuje wyszukiwany tekst i język. Linki do prognoz zawierają współrzędne. Ostatnie miejsca korzystają z lokalnych prognoz sprzed mniej niż siedmiu dni.",
+  "legal.privacy.delivery": "Serwer zapisuje adres push, klucz publiczny, sekret uwierzytelniania i filtry. Historia wysyłki jest przechowywana przez siedem dni. Tymczasowe skróty adresów IP ograniczają żądania.",
+  "legal.terms.coverage": "Alerty w tle obejmują tylko USA. Mogą dotrzeć z opóźnieniem lub wcale. Warstwy mapy pokazują szacunki.",
+  "legal.licenses.forecast": "Prognozy po zmianie odwzorowania i nadaniu kolorów",
+  "legal.licenses.app": "Aplikacja i oryginalne ikony ostrzeżeń pogodowych i deszczu",
+  "legal.licenses.adjusted": "Dostosowano kadr i kolor"
 }

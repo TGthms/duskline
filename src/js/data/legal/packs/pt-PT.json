@@ -30,5 +30,11 @@
   "legal.terms.p5": "Estes termos podem ser revistos à medida que a aplicação evolui. A utilização continuada após a data de entrada em vigor significa que aceita os termos atualizados.",
   "legal.privacy.map": "Os pedidos de mapas enviam para o OpenFreeMap a área visível e o nível de zoom. Os pedidos de mosaicos de previsão são enviados para o duskline e podem incluir a área visível, o nível de zoom, a camada e a hora da previsão. Para a qualidade do ar e quando os mosaicos de previsão não estão disponíveis, o mapa envia uma grelha de coordenadas amostradas para o Open-Meteo.",
   "legal.privacy.pushTitle": "Notificações",
-  "legal.privacy.push": "Ao ativar, duskline guarda locais e subscrição no servidor durante 90 dias, renovados ao usar a aplicação. Desativar elimina o registo."
+  "legal.privacy.push": "Ao ativar, duskline guarda locais e subscrição no servidor durante 90 dias, renovados ao usar a aplicação. Desativar elimina o registo.",
+  "legal.privacy.search": "O Open-Meteo recebe o texto e o idioma da pesquisa. As ligações para previsões incluem coordenadas. Os locais recentes usam previsões locais com menos de sete dias.",
+  "legal.privacy.delivery": "O servidor guarda o endereço de envio, a chave pública, o segredo de autenticação e os filtros. O histórico de envios é conservado durante sete dias. Os hashes temporários de IP limitam os pedidos.",
+  "legal.terms.coverage": "Os alertas em segundo plano abrangem apenas os EUA. A entrega pode atrasar-se ou falhar. Os mapas apresentam estimativas.",
+  "legal.licenses.forecast": "Previsões reprojetadas e coloridas",
+  "legal.licenses.app": "Aplicação e ícones originais de avisos meteorológicos e chuva",
+  "legal.licenses.adjusted": "Enquadramento e cor ajustados"
 }

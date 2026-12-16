@@ -30,5 +30,11 @@
   "legal.terms.p5": "Các điều khoản này có thể được sửa khi ứng dụng phát triển. Tiếp tục sử dụng sau ngày hiệu lực nghĩa là bạn chấp nhận điều khoản đã cập nhật.",
   "legal.privacy.map": "Yêu cầu ô bản đồ gửi vùng bản đồ đang hiển thị và mức thu phóng đến OpenFreeMap. Yêu cầu ô dự báo được gửi đến duskline và có thể bao gồm vùng đang hiển thị, mức thu phóng, lớp dữ liệu và giờ dự báo. Đối với chất lượng không khí và khi không có ô dự báo, bản đồ gửi một lưới tọa độ lấy mẫu đến Open-Meteo.",
   "legal.privacy.pushTitle": "Thông báo",
-  "legal.privacy.push": "Khi bật, duskline lưu địa điểm và đăng ký trên máy chủ trong 90 ngày, gia hạn khi dùng ứng dụng. Tắt sẽ xóa bản ghi."
+  "legal.privacy.push": "Khi bật, duskline lưu địa điểm và đăng ký trên máy chủ trong 90 ngày, gia hạn khi dùng ứng dụng. Tắt sẽ xóa bản ghi.",
+  "legal.privacy.search": "Open-Meteo nhận nội dung và ngôn ngữ tìm kiếm. Liên kết dự báo chứa tọa độ. Địa điểm gần đây sử dụng dự báo lưu trên thiết bị chưa đến bảy ngày.",
+  "legal.privacy.delivery": "Máy chủ lưu địa chỉ nhận thông báo, khóa công khai, mã bí mật xác thực và bộ lọc. Lịch sử gửi được lưu bảy ngày. Mã băm IP tạm thời giới hạn yêu cầu.",
+  "legal.terms.coverage": "Cảnh báo nền chỉ áp dụng cho địa điểm tại Hoa Kỳ. Thông báo có thể đến trễ hoặc không đến. Các lớp bản đồ hiển thị ước tính.",
+  "legal.licenses.forecast": "Dự báo đã chuyển phép chiếu và tô màu",
+  "legal.licenses.app": "Ứng dụng và biểu tượng gốc về cảnh báo thời tiết và mưa",
+  "legal.licenses.adjusted": "Đã điều chỉnh khung và màu"
 }

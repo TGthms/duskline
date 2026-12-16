@@ -30,5 +30,11 @@
   "legal.terms.p5": "隨著應用程式演進，本條款可能會修訂。生效日期之後繼續使用，即表示您接受更新後的條款。",
   "legal.privacy.map": "地圖磚請求會將可見地圖區域與縮放層級傳送至 OpenFreeMap。預報圖磚請求會傳送至 duskline，可能包含可見區域、縮放層級、圖層和預報時刻。顯示空氣品質或預報圖磚無法使用時，地圖會向 Open-Meteo 傳送取樣座標網格。",
   "legal.privacy.pushTitle": "通知",
-  "legal.privacy.push": "開啟通知後，duskline 會在伺服器上儲存所選地點與推播訂閱資訊 90 天，使用應用程式時續期。關閉通知會刪除該紀錄。"
+  "legal.privacy.push": "開啟通知後，duskline 會在伺服器上儲存所選地點與推播訂閱資訊 90 天，使用應用程式時續期。關閉通知會刪除該紀錄。",
+  "legal.privacy.search": "搜尋文字和語言會傳送至 Open-Meteo。預報連結包含座標。最近瀏覽的地點使用本機儲存未滿七天的預報。",
+  "legal.privacy.delivery": "伺服器儲存推播位址、公開金鑰、驗證密鑰和篩選條件。傳送紀錄保留七天。系統使用暫時的 IP 雜湊值限制請求頻率。",
+  "legal.terms.coverage": "背景警報僅涵蓋美國境內，可能延遲或無法送達。地圖圖層顯示預報估計值。",
+  "legal.licenses.forecast": "經投影轉換及著色的預報",
+  "legal.licenses.app": "應用程式及原創天氣警報和降雨圖示",
+  "legal.licenses.adjusted": "已調整取景與顏色"
 }

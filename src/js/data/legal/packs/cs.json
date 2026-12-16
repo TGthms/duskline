@@ -30,5 +30,11 @@
   "legal.terms.p5": "Tyto podmínky se mohou revidovat s vývojem aplikace. Pokračující používání po datu účinnosti znamená, že přijímáte aktualizované podmínky.",
   "legal.privacy.map": "Požadavky na mapové dlaždice odesílají do OpenFreeMap viditelnou oblast mapy a úroveň přiblížení. Požadavky na dlaždice předpovědi směřují do duskline a mohou obsahovat viditelnou oblast, úroveň přiblížení, vrstvu a hodinu předpovědi. Pro údaje o kvalitě ovzduší a při nedostupnosti dlaždic předpovědi mapa odesílá do Open-Meteo síť vzorkovaných souřadnic.",
   "legal.privacy.pushTitle": "Oznámení",
-  "legal.privacy.push": "Zapnutí uloží místa a odběr na server duskline na 90 dní, obnovených používáním aplikace. Vypnutí záznam odstraní."
+  "legal.privacy.push": "Zapnutí uloží místa a odběr na server duskline na 90 dní, obnovených používáním aplikace. Vypnutí záznam odstraní.",
+  "legal.privacy.search": "Open-Meteo dostává hledaný text a jazyk. Odkazy na předpovědi obsahují souřadnice. Nedávná místa používají místní předpovědi mladší sedmi dnů.",
+  "legal.privacy.delivery": "Server ukládá adresu pro oznámení, veřejný klíč, ověřovací tajemství a filtry. Historii odesílání uchovává sedm dní. Dočasné hashe IP adres omezují požadavky.",
+  "legal.terms.coverage": "Výstrahy na pozadí pokrývají pouze USA. Doručení se může opozdit nebo selhat. Mapové vrstvy zobrazují odhady.",
+  "legal.licenses.forecast": "Předpovědi po změně projekce a obarvení",
+  "legal.licenses.app": "Aplikace a původní ikony výstrah a deště",
+  "legal.licenses.adjusted": "Upravený výřez a barva"
 }

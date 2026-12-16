@@ -30,5 +30,11 @@
   "legal.terms.p5": "Acești termeni pot fi revizuiți pe măsură ce aplicația evoluează. Continuarea utilizării după data de intrare în vigoare înseamnă că acceptați termenii actualizați.",
   "legal.privacy.map": "Solicitările dalelor hărții trimit către OpenFreeMap zona vizibilă și nivelul de zoom. Solicitările dalelor de prognoză sunt trimise către duskline și pot include zona vizibilă, nivelul de zoom, stratul și ora prognozei. Pentru calitatea aerului și când dalele de prognoză nu sunt disponibile, harta trimite către Open-Meteo o grilă de coordonate eșantionate.",
   "legal.privacy.pushTitle": "Notificări",
-  "legal.privacy.push": "Activarea stochează locurile și abonamentul pe serverul duskline timp de 90 de zile, reînnoite la utilizare. Dezactivarea șterge înregistrarea."
+  "legal.privacy.push": "Activarea stochează locurile și abonamentul pe serverul duskline timp de 90 de zile, reînnoite la utilizare. Dezactivarea șterge înregistrarea.",
+  "legal.privacy.search": "Open-Meteo primește textul căutării și limba. Linkurile prognozelor includ coordonate. Locurile recente folosesc prognoze locale mai noi de șapte zile.",
+  "legal.privacy.delivery": "Serverul păstrează adresa push, cheia publică, secretul de autentificare și filtrele. Istoricul trimiterilor se păstrează șapte zile. Hashurile IP temporare limitează cererile.",
+  "legal.terms.coverage": "Alertele în fundal acoperă doar SUA. Livrarea poate întârzia sau eșua. Straturile hărții prezintă estimări.",
+  "legal.licenses.forecast": "Prognoze reproiectate și colorate",
+  "legal.licenses.app": "Aplicația și pictogramele originale pentru avertizări meteo și ploaie",
+  "legal.licenses.adjusted": "Încadrare și culoare ajustate"
 }

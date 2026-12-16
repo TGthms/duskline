@@ -30,5 +30,11 @@
   "legal.terms.p5": "Uygulama geliştikçe bu koşullar gözden geçirilebilir. Yürürlük tarihinden sonra kullanıma devam etmek, güncellenmiş koşulları kabul ettiğiniz anlamına gelir.",
   "legal.privacy.map": "Harita döşemesi istekleri, görünür harita alanını ve yakınlaştırma düzeyini OpenFreeMap’e gönderir. Tahmin döşemesi istekleri duskline’a gönderilir ve görünür alanı, yakınlaştırma düzeyini, katmanı ve tahmin saatini içerebilir. Hava kalitesi için ve tahmin döşemeleri kullanılamadığında harita, örneklenmiş bir koordinat ızgarasını Open-Meteo’ya gönderir.",
   "legal.privacy.pushTitle": "Bildirimler",
-  "legal.privacy.push": "Etkinleştirme, yerleri ve aboneliği duskline sunucusunda 90 gün saklar; uygulamayı kullanmak süreyi yeniler. Kapatmak kaydı siler."
+  "legal.privacy.push": "Etkinleştirme, yerleri ve aboneliği duskline sunucusunda 90 gün saklar; uygulamayı kullanmak süreyi yeniler. Kapatmak kaydı siler.",
+  "legal.privacy.search": "Open-Meteo arama metnini ve dili alır. Tahmin bağlantıları koordinat içerir. Son yerler yedi günden yeni yerel tahminleri kullanır.",
+  "legal.privacy.delivery": "Sunucu bildirim adresini, açık anahtarı, kimlik doğrulama sırrını ve filtreleri saklar. Gönderim geçmişi yedi gün tutulur. Geçici IP özetleri istekleri sınırlar.",
+  "legal.terms.coverage": "Arka plan uyarıları yalnızca ABD’yi kapsar. Teslimat gecikebilir veya başarısız olabilir. Harita katmanları tahminleri gösterir.",
+  "legal.licenses.forecast": "İzdüşümü değiştirilmiş ve renklendirilmiş tahminler",
+  "legal.licenses.app": "Uygulama ve özgün hava uyarısı ve yağmur simgeleri",
+  "legal.licenses.adjusted": "Çerçeve ve renk düzenlendi"
 }
