@@ -917,6 +917,42 @@ test('city sky follows local daylight and reserves meteors for clear nights with
   expect(states).toEqual([[true,true], [false,false], [true,false], [false,false], [true,false]]);
 });
 
+test('city sky retains its scene on scroll and suspends motion while a chart covers it', async ({page}) => {
+  await page.setViewportSize({width:390,height:844});
+  await page.addInitScript(() => localStorage.setItem('duskline-motion','full'));
+  await page.goto('/?city=paris');
+  await expect(page.locator('.weather-hourly-item').first()).toBeVisible();
+  const sky = page.locator('#weatherDetailSky');
+  const fx = page.locator('#weatherDetailFx');
+  const detail = page.locator('#weatherDetail');
+  const scroll = page.locator('#weatherDetailScroll');
+  await sky.evaluate(el => {
+    const api = window.DusklineWeather.factories.sky({motionLevel:()=> 'full'});
+    api.applySky(el, 0, null, {night:true,usAqi:300});
+  });
+  await expect(sky).not.toHaveAttribute('data-meteor','');
+  await expect(sky.locator('.wx-stars i').first()).toHaveCSS('animation-play-state','running');
+  await scroll.evaluate(el => el.scrollTop = 750);
+  await expect(detail).toHaveClass(/wx-below-hero/);
+  await expect(sky.locator('.wx-stars canvas')).toBeVisible();
+  await expect(sky.locator('.wx-stars i').first()).toHaveCSS('animation-play-state','paused');
+  await scroll.evaluate(el => el.scrollTop = 0);
+  await expect(detail).not.toHaveClass(/wx-below-hero/);
+  await sky.evaluate(el => {
+    const api = window.DusklineWeather.factories.sky({motionLevel:()=> 'full'});
+    api.applySky(el, 95, null, {night:true,windMs:9,windDeg:270});
+  });
+  const rain = fx.locator('.wx-rain').first();
+  await expect(rain).toHaveCSS('animation-play-state','running');
+  await page.locator('.weather-hourly-item').first().click();
+  await expect(page.locator('#weatherSheet')).toHaveClass(/open/);
+  await expect(rain).toHaveCSS('animation-play-state','paused');
+  expect(await fx.evaluate(el => !!el._wxBolt)).toBe(false);
+  await page.locator('#weatherSheetClose').click();
+  await expect(rain).toHaveCSS('animation-play-state','running');
+  await expect.poll(() => fx.evaluate(el => !!el._wxBolt)).toBe(true);
+});
+
 test('sun tile is compact on a normal card and rich when wide', async ({ page }) => {
   await page.setViewportSize({ width: 1100, height: 900 });
   await page.goto('/');

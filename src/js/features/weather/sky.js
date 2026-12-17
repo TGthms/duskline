@@ -15,10 +15,13 @@
 
     const SKY_MODES = ['day', 'night', 'cloud', 'overcast', 'rain', 'storm', 'snow', 'fog'];
 
-    function rainSkewDeg(windDeg) {
+    function rainSkewDeg(windDeg, speed) {
+      if (speed === 0) return 0;
       if (windDeg == null || !Number.isFinite(Number(windDeg))) return -7;
       const d = ((Number(windDeg) % 360) + 360) % 360;
-      return Math.max(-14, Math.min(14, Math.sin(d * Math.PI / 180) * 12));
+      // Wind direction is where the wind comes from.
+      const strength = Number.isFinite(speed) ? Math.min(16, Math.max(0,speed)*1.7) : 7;
+      return -Math.sin(d * Math.PI / 180) * strength;
     }
 
     function clearSkyModeClasses(host) {
@@ -147,15 +150,11 @@
 
     function armStormFx(host) {
       stopStormFx(host);
-      if (!host || host.closest('.wx-below-hero') || motionLevel() !== 'full') return;
+      if (!host || document.hidden || host.closest('.wx-below-hero, .wx-sheet-open, .weather-map-open') || !motionFull()) return;
       if (!host.classList.contains('wx-sky--storm')) return;
       const fire = function () {
         if (!host.classList.contains('wx-sky--storm')) return;
-        /* Covered by a sheet on a phone — skip the bolt paint, keep the timer. */
-        if (document.hidden || document.documentElement.classList.contains('wx-sheet-open')) {
-          host._wxBolt = window.setTimeout(fire, 1600);
-          return;
-        }
+        if (document.hidden || host.closest('.wx-below-hero, .wx-sheet-open, .weather-map-open')) return;
         const wrap = host.querySelector('.wx-lightning');
         if (!wrap) return;
         let svg = wrap.querySelector('.wx-lightning-bolt');
@@ -302,24 +301,83 @@
       return {name:family + (night ? '-night' : '-day'),top:stops[0],bottom:stops[1]};
     }
 
-    // Render a repeatable field once per city. Two tile sizes break up repetition on wide screens.
-    function starField(seed, size, count) {
-      let state = seed + size;
+    // Rasterize once per city. The broad field avoids rows of duplicate
+    // highlights on desktop. Only a few independent points change brightness.
+    function starField(el, seed) {
+      const field = el.querySelector('.wx-stars canvas');
+      if (!field || field.dataset.seed === String(seed)) return;
+      const ctx = field.getContext('2d');
+      if (!ctx) return;
+      let state = seed;
       function sample() {
         state = (Math.imul(1664525, state) + 1013904223) >>> 0;
         return state / 4294967296;
       }
-      const stars = [];
-      for (let i = 0; i < count; i++) {
-        const x = Math.floor(sample() * size);
-        const y = Math.floor(sample() * size);
-        const brightness = sample();
+      ctx.clearRect(0, 0, field.width, field.height);
+      for (let i = 0; i < 650; i++) {
+        const x = sample() * field.width, y = sample() * field.height;
+        const strength = sample() ** 2;
         const color = sample() > .8 ? '255,224,196' : '218,232,255';
-        stars.push('radial-gradient(circle at ' + x + 'px ' + y + 'px, rgba(' + color + ',' +
-          (.36 + brightness * .64).toFixed(2) + ') 0, transparent ' + (1 + brightness * 1.2).toFixed(2) + 'px)');
-        if (brightness > .9) stars.push('radial-gradient(circle at ' + x + 'px ' + y + 'px, rgba(' + color + ',.32), transparent 6px)');
+        const radius = 1 + strength * 1.5;
+        const halo = strength > .88 ? radius * 3 : radius;
+        const gradient = ctx.createRadialGradient(x,y,0,x,y,halo);
+        gradient.addColorStop(0, 'rgba(' + color + ',' + (.4 + strength*.6) + ')');
+        if (halo > radius) gradient.addColorStop(.3, 'rgba(' + color + ',.21)');
+        gradient.addColorStop(1, 'rgba(' + color + ',0)');
+        ctx.fillStyle = gradient;
+        ctx.fillRect(x-halo, y-halo, halo*2, halo*2);
       }
-      return stars.join(',');
+      el.querySelectorAll('.wx-stars i').forEach((point, i) => {
+        point.style.left = ([6,61,84,17][i] + sample()*10) + '%';
+        point.style.top = ([92,74,202,255][i] + sample()*40) + 'px';
+      });
+      field.dataset.seed = String(seed);
+    }
+
+    // Shade a small sphere once per hour. A stable relief field keeps the
+    // same markings as the terminator moves across the face.
+    function paintMoon(el, now) {
+      const canvas = el.querySelector('.wx-moon canvas');
+      const hour = String(Math.floor(now / 3600000));
+      if (!canvas || canvas.dataset.hour === hour) return;
+      const ctx = canvas.getContext('2d');
+      if (!ctx) return;
+      const phase = (now - Date.UTC(2000, 0, 6, 18, 14)) / (29.53059 * 86400000);
+      const angle = phase * 2 * Math.PI;
+      const sx = Math.sin(angle), sz = -Math.cos(angle);
+      const size = canvas.width;
+      const pixels = ctx.createImageData(size, size);
+      let seed = 42;
+      const random = () => ((seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296);
+      const grid = Float32Array.from({length: 128 * 128}, random);
+      function noise(x, y, scale) {
+        const u = x * scale, v = y * scale;
+        const i = Math.floor(v) * 128 + Math.floor(u);
+        const a = u % 1, b = v % 1;
+        return (grid[i] * (1-a) + grid[i+1] * a) * (1-b)
+          + (grid[i+128] * (1-a) + grid[i+129] * a) * b;
+      }
+      for (let j = 0; j < size; j++) {
+        for (let i = 0; i < size; i++) {
+          const x = (2*i+1)/size-1, y = (2*j+1)/size-1;
+          const r2 = x*x + y*y;
+          if (r2 >= 1) continue;
+          const z = Math.sqrt(1-r2);
+          const relief = noise(i,j,.18)*.55 + noise(i,j,.47)*.25 + random()*.2;
+          const light = sx*x + sz*z + (relief-.5)*.08*Math.abs(sx);
+          if (light <= 0) continue;
+          const seas = noise(i,j,.036)*.7 + relief*.3;
+          const tone = 1 - Math.max(0, seas-.48)*.82 + (relief-.5)*.23;
+          const value = 251 * tone * Math.pow(light,.22);
+          const k = (j*size+i)*4;
+          pixels.data[k] = value*.96;
+          pixels.data[k+1] = value;
+          pixels.data[k+2] = value*1.06;
+          pixels.data[k+3] = 255*Math.min(1,light*15,(1-r2)*36);
+        }
+      }
+      ctx.putImageData(pixels,0,0);
+      canvas.dataset.hour = hour;
     }
 
     function detailLight(el, code, night, opts) {
@@ -340,26 +398,17 @@
       el.style.setProperty('--wx-warmth', (code <= 2 ? warmth : warmth * .22).toFixed(2));
       el.dataset.light = night ? 'night' : 'day';
       el.dataset.cover = code === 0 ? 'clear' : code === 1 ? 'thin' : 'cloudy';
-      el.toggleAttribute('data-meteor', night && code === 0 && !warmth && motionFull());
-      if (night && code <= 2) {
-        const seed = opts.seed || 0;
-        if (el.dataset.starSeed !== String(seed)) {
-          el.dataset.starSeed = String(seed);
-          el.style.setProperty('--wx-stars', starField(seed, 380, 34));
-          el.style.setProperty('--wx-stars-far', starField(seed, 507, 60));
-        }
-        // Mean synodic phase measured from the January 2000 new moon.
-        const phase = (now - Date.UTC(2000, 0, 6, 18, 14)) / (29.53059 * 86400000);
-        const angle = phase * Math.PI * 2;
-        const limb = [], terminator = [];
-        for (let i = 0; i <= 32; i++) {
-          const t = Math.PI * i / 32;
-          const radius = 50 * Math.sin(t) * Math.sign(Math.sin(angle));
-          const top = 50 - 50 * Math.cos(t);
-          limb.push((50 + radius).toFixed(2) + '% ' + top.toFixed(2) + '%');
-          terminator.unshift((50 + radius * Math.cos(angle)).toFixed(2) + '% ' + top.toFixed(2) + '%');
-        }
-        el.style.setProperty('--wx-phase', 'polygon(' + limb.concat(terminator).join(',') + ')');
+      // AQI is a weak haze cue, not a visibility measurement. Always use the
+      // same scale regardless of the user's preferred reporting convention.
+      const pollution = Number.isFinite(opts.usAqi) ? Math.min(1, Math.max(0, (opts.usAqi-60)/240)) : 0;
+      const mist = Number.isFinite(opts.visibility) && opts.visibility >= 0
+        ? Math.max(0, 1-opts.visibility/9000) : 0;
+      const haze = code <= 3 ? Math.max(pollution*.72, mist) : 0;
+      el.style.setProperty('--wx-haze', haze.toFixed(2));
+      el.toggleAttribute('data-meteor', night && code === 0 && !warmth && haze < .24 && motionFull());
+      if (night && code <= 2 && motionLevel() !== 'off') {
+        starField(el, opts.seed || 0);
+        paintMoon(el, now);
       }
     }
 
@@ -426,7 +475,10 @@
       el.style.setProperty('--wx-sun-top', pos.top.toFixed(1) + '%');
       el.style.setProperty('--wx-sun-size', pos.size.toFixed(0) + 'px');
       // Per-card cloud offsets so rows don't look stamped
-      if (!isRow && !opts.noOrnaments) detailLight(el, code, night, opts);
+      if (!isRow && !opts.noOrnaments) {
+        ensureOrnaments(el);
+        detailLight(el, code, night, opts);
+      }
       const c1x = ((seed * 17) % 30) - 10;
       const c2x = ((seed * 29) % 40) - 15;
       const c3x = ((seed * 13) % 25) - 8;
@@ -436,8 +488,9 @@
       const isPrecipFx = s.fx === 'rain' || s.fx === 'storm' || s.fx === 'snow';
       const isClear = s.fx === 'clear' || s.fx === 'clear-dawn' || s.fx === 'clear-dusk' || s.fx === 'clear-night';
       el.style.setProperty('--wx-cloud-op', isPrecipFx ? '0.9' : (s.fx === 'fog' ? '0.2' : ((code === 3) ? '0.92' : (code === 2 ? (night ? '0.3' : '0.72') : (isClear ? '0' : '0.5')))));
-      el.style.setProperty('--wx-rain-skew', rainSkewDeg(opts.windDeg).toFixed(1) + 'deg');
-      const windMs = Number(opts.windMs);
+      el.style.setProperty('--wx-rain-skew', rainSkewDeg(opts.windDeg, opts.windMs).toFixed(1) + 'deg');
+      el.style.setProperty('--wx-drift-x', rainSkewDeg(opts.windDeg, 6) < 0 ? '-8%' : '8%');
+      const windMs = opts.windMs;
       const rainDur = (!Number.isFinite(windMs) || windMs < 0)
         ? 1.15
         : Math.max(0.88, 1.32 - Math.min(0.4, windMs / 28));
@@ -610,8 +663,8 @@
         box.setAttribute('aria-hidden', 'true');
         box.innerHTML = `
           <div class="wx-ornament wx-sun"></div>
-          <div class="wx-ornament wx-moon"></div>
-          <div class="wx-ornament wx-stars"></div>
+          <div class="wx-ornament wx-moon"><canvas width="160" height="160"></canvas></div>
+          <div class="wx-ornament wx-stars"><canvas width="1720" height="880"></canvas><i></i><i></i><i></i><i></i></div>
           <div class="wx-ornament wx-cloud wx-cloud-1"></div>
           <div class="wx-ornament wx-cloud wx-cloud-2"></div>
           <div class="wx-ornament wx-meteor"></div>
@@ -621,11 +674,54 @@
           <div class="wx-ornament wx-snow-haze" aria-hidden="true"></div>`;
         host.appendChild(box);
       } else if (box.querySelector('.wx-rain') || box.querySelector('.wx-lightning')) {
-        box.querySelectorAll('.wx-rain, .wx-rain-splash, .wx-snow:not(.wx-snow-haze), .wx-lightning').forEach(function (n) {
+        box.querySelectorAll('.wx-rain, .wx-snow:not(.wx-snow-haze), .wx-lightning').forEach(function (n) {
           try { n.remove(); } catch (e) {}
         });
       }
       return box;
+    }
+
+    // Paint each particle plane once. CSS translates it by one full tile,
+    // so drops cross the loop boundary without a jump or a per-frame draw.
+    function paintParticles(node, snow, depth) {
+      if (node.style.backgroundImage) return;
+      const canvas = document.createElement('canvas');
+      canvas.width = 1024;
+      canvas.height = 512;
+      const ctx = canvas.getContext('2d');
+      if (!ctx) return;
+      ctx.scale(2,2);
+      const count = snow ? 46 : [68, 50, 19][depth];
+      for (let i = 0; i < count; i++) {
+        const x = Math.random()*512, y = Math.random()*256;
+        const size = randRange(.64,1.22);
+        const radius = size * (snow ? .95+depth : [.6,.87,1.32][depth]);
+        ctx.globalAlpha = randRange(.55,1);
+        for (const offset of [-256,0,256]) {
+          const top = y + offset;
+          if (snow) {
+            const flake = ctx.createRadialGradient(x,top,0,x,top,radius*1.45);
+            flake.addColorStop(0,'white');
+            flake.addColorStop(.4,'#f3faffcc');
+            flake.addColorStop(1,'#eef6ff00');
+            ctx.fillStyle = flake;
+            ctx.fillRect(x-radius*1.5,top-radius*1.5,radius*3,radius*3);
+          } else {
+            const length = size * [11,18,29][depth];
+            const trail = ctx.createLinearGradient(x,top,x,top+length);
+            trail.addColorStop(0,'#e3f2ff00');
+            trail.addColorStop(.88,'#eff8ffe0');
+            trail.addColorStop(1,'#eff8ff00');
+            ctx.fillStyle = trail;
+            ctx.beginPath();
+            ctx.moveTo(x,top);
+            ctx.lineTo(x+radius,top+length);
+            ctx.lineTo(x-radius,top+length);
+            ctx.fill();
+          }
+        }
+      }
+      node.style.backgroundImage = 'url(' + canvas.toDataURL() + ')';
     }
 
     function ensurePrecip(host, mode) {
@@ -649,11 +745,12 @@
         ensureChild('.wx-rain-far', '<div class="wx-ornament wx-rain wx-rain-far"></div>');
         ensureChild('.wx-rain:not(.wx-rain-far):not(.wx-rain-near)', '<div class="wx-ornament wx-rain"></div>');
         ensureChild('.wx-rain-near', '<div class="wx-ornament wx-rain wx-rain-near"></div>');
-        ensureChild('.wx-rain-splash', '<div class="wx-ornament wx-rain-splash"></div>');
+        box.querySelectorAll('.wx-rain').forEach((node, depth) => paintParticles(node, false, depth));
       }
       if (needSnow) {
         ensureChild('.wx-snow-far', '<div class="wx-ornament wx-snow wx-snow-far"></div>');
         ensureChild('.wx-snow:not(.wx-snow-far):not(.wx-snow-haze)', '<div class="wx-ornament wx-snow"></div>');
+        box.querySelectorAll('.wx-snow').forEach((node, depth) => paintParticles(node, true, depth));
       }
       if (needBolt) {
         ensureChild('.wx-lightning', '<div class="wx-ornament wx-lightning"><div class="wx-lightning-flash"></div><svg class="wx-lightning-bolt" viewBox="0 0 240 90" preserveAspectRatio="xMidYMin meet"></svg></div>');

@@ -2807,6 +2807,7 @@
   }
 
   function onPageActivityChange() {
+    detailEl?.classList.toggle('wx-page-hidden', document.hidden);
     if (isPageActive()) {
       finishGreetingTyping();
       if (openCity && openCity.weather && isDetailShowingOrOpening()
@@ -3133,6 +3134,7 @@
         sunrise: stampToMs(daily.sunrise?.[solarDay], zone),
         sunset: stampToMs(daily.sunset?.[solarDay], zone),
         timeZone: cityTimeZone(pack, c),
+        usAqi: pack.air?.current?.us_aqi,
         precipMm: cur.precipitation,
         windDeg: cur.wind_direction_10m,
         windMs: cur.wind_speed_10m,
@@ -3389,7 +3391,7 @@
     const placeStr = placeBits.filter((x, i, a) => a.indexOf(x) === i).join(', ');
     const forLine = t('weather.forLocation', 'Weather for {place}').replace('{place}', placeStr);
     const provider=pack.source === 'nws+om' ? 'NWS · Open-Meteo' : pack.source === 'nws' ? 'NWS' : 'Open-Meteo';
-    const credit = provider.replace('Open-Meteo', '<a href="https://open-meteo.com/" target="_blank" rel="noopener noreferrer">Open-Meteo</a>');
+    const credit = provider.replace('Open-Meteo', '<a href="https://open-meteo.com/" tabindex="0" target="_blank" rel="noopener noreferrer">Open-Meteo</a>');
     mods.push(`<p class="weather-detail-attrib">${escapeHtml(forLine)} · ${credit}</p>`);
 
     const previousStrip = detailMods.querySelector('.weather-hourly');
@@ -4155,7 +4157,9 @@
     try { sheetEl.inert = true; } catch (e) { /* older browsers */ }
     W.modal.close('sheet');
     setDetailBehindSheet(false);
-    try { document.documentElement.classList.remove('wx-sheet-open'); } catch (eCls) { /* ignore */ }
+    const covered = document.documentElement.classList.contains('wx-sheet-open');
+    document.documentElement.classList.remove('wx-sheet-open');
+    if (covered && isPageActive() && isDetailVisible()) skyApi?.resumeStormFx(detailFx);
     resetSheetInline();
   }
 
@@ -4227,7 +4231,8 @@
     sheetEl.style.pointerEvents = 'auto';
     setDetailBehindSheet(true);
     W.modal.open('sheet', sheetEl);
-    try { document.documentElement.classList.add('wx-sheet-open'); } catch (eOpen) { /* ignore */ }
+    document.documentElement.classList.add('wx-sheet-open');
+    skyApi?.pauseStormFx(detailFx);
     sheetEl.classList.toggle('wx-sheet-light', isDetailVisible()
       ? detailEl.classList.contains('wx-mods-light')
       : !(mapApi && mapApi.isOpen()) && document.body.classList.contains('weather-sky-light'));
