@@ -2525,7 +2525,7 @@ html[data-motion-effective="off"] .weather-list li {
 .weather-detail-sky.wx-sky--day .wx-layer-base,
 .weather-detail-sky.wx-sky--cloud .wx-layer-base {
   background:radial-gradient(ellipse 55% 420px at var(--wx-sun-left) var(--wx-sun-top),#ffefd657,transparent 80%),
-    linear-gradient(#125496,#2678b7 320px,#86b4da 94%) !important;
+    linear-gradient(#125496,#2678b7 min(320px,60%),#86b4da 94%) !important;
 }
 .weather-detail-sky[data-light="day"]:is(.wx-sky--rain,.wx-sky--overcast,.wx-sky--fog,.wx-sky--snow) .wx-layer-base {
   background:linear-gradient(160deg,#54697e,#748ba2 45%,#53667c) !important;
@@ -2545,6 +2545,10 @@ html[data-motion-effective="off"] .weather-list li {
 }
 .weather-detail-sky[data-light="day"]:is(.wx-sky--fog,.wx-sky--snow,.wx-sky--overcast,.wx-sky--rain)::after {
   background:radial-gradient(ellipse min(116vw, 800px) 300px at 50% 288px, rgba(17,37,60,.40), rgba(25,46,70,.22) 58%, transparent);
+}
+.weather-detail-sky.wx-sky--cloud::after {
+  background:radial-gradient(ellipse min(62vw,480px) 194px at 50% 135px,#14386660,transparent),
+    radial-gradient(ellipse min(91vw,720px) 202px at 50% 330px,#102b495c,#14325334 52%,transparent 95%);
 }
 .weather-detail-sky[data-light="day"].wx-sky--fog::after {
   background:radial-gradient(ellipse 620px 248px at 50% 302px, #162e49a3, #21374c66 58%, transparent);
@@ -2600,6 +2604,9 @@ html[data-motion-effective="off"] .weather-list li {
     top:114px;
   }
   .weather-detail-sky .wx-sun { left:var(--wx-horizon); }
+  .weather-detail-sky.wx-sky--cloud::after {
+    background:radial-gradient(ellipse 53% 148px at 61% 133px,#112e52a3,transparent);
+  }
   .weather-detail-sky::after { background:linear-gradient(transparent, #142a454d 158px, transparent 300px); }
 }
 .wx-meteor { display:none; }
@@ -2675,6 +2682,7 @@ html[data-motion-effective="full"] .wx-sky--night .wx-stars i {
 .wx-cloud-2 {
   inset:100px -35% auto;
   height:410px;
+  background-image:url("../../assets/sky-cirrus.webp");
   background-position:85% 50%;
   mask-image:linear-gradient(transparent,#000 48%,transparent);
   opacity:.32;
@@ -2682,29 +2690,52 @@ html[data-motion-effective="full"] .wx-sky--night .wx-stars i {
   animation-timing-function:steps(520);
 }
 [data-light="night"] .wx-cloud { opacity:.14; }
-[data-cover="thin"] .wx-cloud { opacity:.25; height:300px; }
-.wx-sky--cloud .wx-cloud-1 {
-  mask-image:radial-gradient(ellipse at 50% 72%, transparent 27%, #000 72%),
-    linear-gradient(#000 45%, transparent);
-  mask-composite:intersect;
-  opacity:.84;
-  height:390px;
+[data-cover="thin"] .wx-cloud {
+  background-image:url("../../assets/sky-cirrus.webp");
+  opacity:.37;
+  height:clamp(195px,32vw,360px);
+  background-size:100% 100%;
 }
+[data-cover="cloudy"]:is(.wx-sky--night,.wx-sky--cloud) .wx-cloud-1 {
+  top:-24px;
+  inset-inline:-14%;
+  height:clamp(230px,33vw,415px);
+  background-size:116% 100%;
+  mask-image:linear-gradient(#000 52%,transparent 98%);
+}
+.wx-sky--night[data-cover="cloudy"] .wx-cloud-1 { opacity:.23; }
+.wx-sky--cloud .wx-cloud-1 { opacity:.9; }
 .wx-sky--cloud .wx-cloud-2 { opacity:.19; }
-.wx-sky--overcast[data-light="day"] .wx-cloud { opacity:.42; }
-.wx-sky--rain[data-light="day"] .wx-cloud-1 { height:290px; opacity:.54; }
 .wx-sky--night[data-cover="thin"] .wx-cloud { opacity:.13; }
 [data-cover="clear"] .wx-cloud, [data-cover="thin"] .wx-cloud-2,
 .wx-sky--fog .wx-cloud { display:none; }
-.wx-sky--storm .wx-cloud { opacity:.28; }
+
+/* A continuous ceiling for opaque skies. Use different crops as the
+   cloud base lowers. Lightning shares the storm layer's projection. */
+:is(.wx-sky--storm,.wx-sky--rain,.wx-sky--snow,.wx-sky--overcast) .wx-cloud-1 {
+  background-image:url("../../assets/sky-storm.webp");
+  background-size:112% max(100%, 46vw);
+  height:clamp(340px,36vw,510px);
+  mask-image:linear-gradient(#000,transparent 92%);
+}
+.wx-sky--overcast .wx-cloud-1 { background-size:cover; opacity:.62; }
+.wx-sky--overcast .wx-cloud-2 { top:-70px; opacity:.31; }
+.wx-sky--overcast[data-light="night"] .wx-cloud-2 { opacity:.1; }
+.wx-sky--rain .wx-cloud-1 { opacity:.64; height:310px; }
+.wx-sky--rain .wx-cloud-2 { top:-110px; opacity:.29; }
 .wx-sky--rain[data-light="night"][data-wx-intensity="heavy"] .wx-layer-base {
   background:linear-gradient(#344156,#273348 42%,#1c2838) !important;
 }
+.wx-sky--snow .wx-cloud-1 { background-size:135% max(100%, 54vw); opacity:.36; }
+.wx-sky--snow .wx-cloud-2 { top:-38px; opacity:.32; }
 :is(.wx-sky--storm,.wx-sky--rain,.wx-sky--snow) .wx-cloud { animation:none; }
+.wx-sky--storm .wx-cloud-1 { background-size:100% max(100%, 48vw); background-position:center top; opacity:.77; }
+.wx-sky--storm .wx-cloud-2 { opacity:.11; }
 .wx-sky--storm .wx-lightning-flash {
-  background:radial-gradient(ellipse at var(--wx-bolt-x) 25%, #ebf2ff88, #a5b9ff44 30%, transparent 67%);
+  background:radial-gradient(ellipse at var(--wx-bolt-x) 14%, #e7ecff80, #899cf955 40%, transparent 74%),
+    url("../../assets/sky-storm.webp") center -55px / 140% max(340px,48vw) no-repeat;
+  mask-image:radial-gradient(ellipse 48% 85% at var(--wx-bolt-x) 20%, #000c, transparent);
 }
-.wx-sky--rain .wx-cloud { opacity:.32; }
 
 /* Seamless precipitation planes. Keep enough overscan for wind and sway. */
 .wx-rain, .wx-snow {
@@ -2777,7 +2808,7 @@ html[data-motion-effective="full"] .wx-sky--night .wx-stars i {
 .wx-sky--fog .wx-fog-b {
   inset:165px -12% auto;
   height:192px;
-  background:url("../../assets/sky-clouds.webp") center / 100% 130%;
+  background:url("../../assets/sky-cirrus.webp") center / 100% 130%;
   mask-image:linear-gradient(transparent,#000 55%,transparent);
   opacity:calc(.1 + var(--wx-fog-op) * .22);
   animation:wxFogDrift calc(54s / var(--wx-cloud-drift,1)) steps(640) alternate infinite;
@@ -3111,6 +3142,13 @@ body.weather-detail-open {
   width: 40px !important;
   min-width: 40px !important;
   padding: 0 !important;
+}
+/* Give the white icons a stable tint even under sunlit cloud edges. */
+.weather-detail.wx-mods-light .weather-detail-bar :is(#weatherDetailBack,.weather-btn-icon) {
+  background:rgba(21,45,75,.48) !important;
+}
+.weather-detail.wx-mods-light .weather-detail-bar :is(#weatherDetailBack,.weather-btn-icon):hover {
+  background:rgba(21,45,75,.64) !important;
 }
 .weather-detail-bar .weather-btn-icon[aria-pressed="true"] {
   color: #a7f0cf !important;
