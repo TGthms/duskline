@@ -52,16 +52,22 @@
 
     function boltSegment(x0, y0, x1, y1, jag) {
       const pts = [[x0, y0]];
-      const dist = Math.hypot(x1 - x0, y1 - y0);
-      const n = Math.max(8, Math.min(48, Math.round(dist / 2)));
-      for (let i = 1; i < n; i++) {
-        const t = i / n;
-        pts.push([
-          x0 + (x1 - x0) * t + randRange(-jag, jag) * (0.4 + t),
-          y0 + (y1 - y0) * t + randRange(-jag * 0.35, jag * 0.35)
-        ]);
+      // Subdivide the channel so small branches follow the larger bends.
+      function trace(ax, ay, bx, by, depth) {
+        const dx = bx - ax;
+        const dy = by - ay;
+        if (depth === 0 || Math.hypot(dx, dy) < .8) {
+          pts.push([bx, by]);
+          return;
+        }
+        const displacement = randRange(-.085, .085) * jag;
+        const fraction = randRange(.37, .63);
+        const mx = ax + dx * fraction - dy * displacement;
+        const my = ay + dy * fraction + dx * displacement;
+        trace(ax, ay, mx, my, depth - 1);
+        trace(mx, my, bx, by, depth - 1);
       }
-      pts.push([x1, y1]);
+      trace(x0, y0, x1, y1, 6);
       return pts;
     }
 
@@ -83,8 +89,9 @@
       let x0;
       let main;
       if (cloudToCloud) {
-        x0 = randRange(18, 90);
-        const x1 = Math.max(12, Math.min(228, x0 + randRange(50, 110) * (Math.random() < 0.5 ? -1 : 1)));
+        const fromLeft = Math.random() < .5;
+        x0 = fromLeft ? randRange(12, 52) : randRange(188, 228);
+        const x1 = x0 + randRange(38, 72) * (fromLeft ? 1 : -1);
         main = boltSegment(x0, randRange(8, 22), x1, randRange(10, 26), 1.8);
       } else {
         x0 = Math.random() < .5 ? randRange(30, 72) : randRange(168, 210);
@@ -95,7 +102,7 @@
       const forkN = 1 + Math.floor(Math.random() * 3);
       for (let i = 0; i < forkN; i++) {
         const from = main[2 + Math.floor(Math.random() * Math.max(1, main.length - 5))];
-        const dir = Math.random() < 0.5 ? -1 : 1;
+        const dir = i % 2 === 0 ? 1 : -1;
         const fy = Math.min(72, from[1] + randRange(6, 16));
         forks.push(boltSegment(
           from[0], from[1],
@@ -263,10 +270,11 @@
       else if (c === 81 || c === 63 || c === 55 || c === 57) base = 0.68;
       else if (c === 80 || c === 61 || c === 53) base = 0.48;
       else if (c >= 51 && c < 60) base = 0.32;
+      else if (c === 75 || c === 86) base = .92;
+      else if (c === 71 || c === 77) base = .32;
       else if (c >= 80 && c < 90) base = 0.58;
       else if (c >= 61 && c < 70) base = 0.55;
       else if (c >= 71 && c < 80) base = 0.5; // snow
-      else if (c >= 85 && c < 87) base = 0.7;
       else return 0;
       if (precipMm != null && precipMm > 0) {
         base = Math.min(1, base + Math.min(0.28, precipMm / 8));
@@ -434,16 +442,10 @@
         ? 1.15
         : Math.max(0.88, 1.32 - Math.min(0.4, windMs / 28));
       el.style.setProperty('--wx-rain-dur', rainDur.toFixed(2) + 's');
-      const visM = Number(opts.visibility);
-      let fogOp = s.fx === 'fog' ? 1 : 0;
-      if (s.fx !== 'fog' && Number.isFinite(visM) && visM > 0 && visM < 4000) {
-        fogOp = Math.max(fogOp, Math.min(0.55, (4000 - visM) / 4000));
-      }
-      const hum = Number(opts.humidity);
-      if (s.fx === 'fog' && Number.isFinite(hum)) {
-        fogOp = Math.min(1, 0.7 + hum / 250);
-      }
-      el.style.setProperty('--wx-fog-op', String(fogOp));
+      const visibility = opts.visibility;
+      const density = Number.isFinite(visibility) && visibility >= 0
+        ? 1 - Math.min(visibility / 1400, 1) : .5;
+      el.style.setProperty('--wx-fog-op', density.toFixed(2));
       const uv = Number(opts.uv);
       const corona = (!night && Number.isFinite(uv)) ? Math.max(0.4, Math.min(1, uv / 8)) : (night ? 0 : 0.7);
       el.style.setProperty('--wx-corona-op', String(corona));

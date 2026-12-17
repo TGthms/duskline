@@ -182,7 +182,7 @@ body.duskline.weather-sky-light .weather-product-controls select { background-co
     grid-template-columns:1fr 1fr;
     align-items:center;
     gap:5px 20px;
-    max-width:660px;
+    max-width:min(660px, 80vw);
     margin-inline:auto;
     padding:4px 20px 16px;
   }

@@ -2550,13 +2550,13 @@ html[data-motion-effective="off"] .weather-list li {
   position:absolute;
   inset:0;
   z-index:4;
-  background:radial-gradient(ellipse min(95%,740px) 260px at 50% 312px, #102b498c, #1432535e 52%, transparent 95%);
+  background:radial-gradient(ellipse min(91vw, 720px) 202px at 50% 330px, #102b495c, #14325334 52%, transparent 95%);
 }
 .weather-detail-sky[data-light="day"]:is(.wx-sky--fog,.wx-sky--snow,.wx-sky--overcast,.wx-sky--rain)::after {
-  background:radial-gradient(ellipse min(110%,720px) 265px at 50% 302px, rgba(17,37,60,.54), rgba(25,46,70,.36) 58%, transparent);
+  background:radial-gradient(ellipse min(116vw, 800px) 300px at 50% 288px, rgba(17,37,60,.40), rgba(25,46,70,.22) 58%, transparent);
 }
-.weather-detail-sky.wx-sky--fog .wx-fog-c {
-  background:linear-gradient(#b9d1e545, transparent 280px, #afc8dc75 570px);
+.weather-detail-sky[data-light="day"].wx-sky--fog::after {
+  background:radial-gradient(ellipse 620px 248px at 50% 302px, #162e49a3, #21374c66 58%, transparent);
 }
 .weather-detail .weather-detail-updated {
   opacity:1;
@@ -2588,30 +2588,47 @@ html[data-motion-effective="off"] .weather-list li {
   background:radial-gradient(circle at 48% 51%,#8594b672,transparent 68%),
     url("../../assets/sky-clouds.webp") 38% center / 290% auto, #cad8ee;
 }
+@media (orientation:landscape) and (max-height:500px) {
+  .weather-detail-sky :is(.wx-moon,.wx-sun) {
+    left:94%;
+    top:114px;
+  }
+  .weather-detail-sky .wx-sun { left:var(--wx-horizon); }
+  .weather-detail-sky::after { background:linear-gradient(transparent, #142a454d 158px, transparent 300px); }
+}
 .wx-meteor { display:none; }
 [data-meteor] .wx-meteor {
   display:block;
-  top:90px;
-  left:74%;
-  width:84px;
+  top:76px;
+  left:29%;
+  width:min(15vw,84px);
   height:1px;
   background:linear-gradient(90deg,white,transparent);
   opacity:0;
   transform-origin:left;
   animation:wxMeteor .85s 42s linear;
 }
+.wx-meteor::before {
+  content:"";
+  position:absolute;
+  width:2px;
+  height:2px;
+  border-radius:50%;
+  background:white;
+  box-shadow:0 0 5px 1px #cde4ff;
+}
 @keyframes wxMeteor {
   0%, 100% { opacity:0; }
   0% { transform:rotate(-27deg); }
   16% { opacity:.85; }
-  100% { transform:translate(-190px,96px) rotate(-27deg); }
+  100% { transform:translate(max(-22vw, -190px),min(11vw, 96px)) rotate(-27deg); }
 }
 
 .wx-sky--night .wx-stars {
   inset:0;
   background-image:var(--wx-stars);
   background-size:380px 380px;
-  mask-image:radial-gradient(ellipse min(45%,340px) 220px at 50% 225px, #0003, #000 100%),
+  mask-image:radial-gradient(ellipse min(45vw, 340px) 220px at 50% 225px, #0003, #000 100%),
     linear-gradient(#000, #000b 58%, #0004);
   mask-composite:intersect;
 }
@@ -2825,6 +2842,13 @@ html[data-motion-effective="off"] .weather-list li {
   opacity: calc(var(--wx-rain-opacity, 0.5) * 0.55);
   animation: wxSnowFar 20s linear infinite;
 }
+.wx-sky--snow[data-wx-intensity="heavy"] .wx-snow:not(.wx-snow-far) {
+  background-size: 96px 123px, 127px 148px, 108px 95px, 151px 99px, 134px 122px, 98px 118px;
+  animation-duration: 9s;
+}
+.wx-sky--snow[data-wx-intensity="heavy"] .wx-snow-far {
+  background-size: 83px 102px, 98px 113px, 120px 90px, 72px 79px, 105px 121px, 88px 95px;
+}
 .wx-snow-haze {
   position: absolute;
   left: 0; right: 0; bottom: 0; height: 38%;
@@ -2847,33 +2871,38 @@ html[data-motion-effective="off"] .weather-list li {
   100% { transform: translate3d(9%, 22%, 0); }
 }
 
-/* The mask fades both edges of each moving bank into the surrounding mist. */
+/* Distant silhouettes dissolve first as visibility falls. */
 .wx-fog { display:none; }
 .wx-sky--fog .wx-fog {
   display:block;
-  inset:-50px -30% auto;
-  height:490px;
-  background:url("../../assets/sky-clouds.webp") center / 100% 100%;
-  mask-image:linear-gradient(transparent, #000 48%, transparent);
-  opacity:calc(.26 * var(--wx-fog-op));
-  animation:wxFogDrift 45s ease-in-out infinite alternate;
+  inset:0;
+  height:450px;
+  background:url("../../assets/sky-mist.webp") var(--wx-cloud-origin) center / cover;
+  mask-image:linear-gradient(transparent,#000 35%,#000 77%,transparent);
+  opacity:calc(.72 - var(--wx-fog-op) * .49);
 }
 .wx-sky--fog .wx-fog-b {
-  inset:120px -50% auto;
-  height:300px;
-  animation:none;
+  inset:165px -12% auto;
+  height:192px;
+  background:url("../../assets/sky-clouds.webp") center / 100% 130%;
+  mask-image:linear-gradient(transparent,#000 55%,transparent);
+  opacity:calc(.1 + var(--wx-fog-op) * .22);
+  animation:wxFogDrift 54s ease-in-out alternate 2;
 }
 .wx-sky--fog .wx-fog-c {
-  inset:0;
-  height:auto;
-  background:linear-gradient(#a9c3db33,#c4d3d987 360px,transparent 650px);
-  mask-image:none;
-  opacity:var(--wx-fog-op);
-  animation:none;
+  height:100%;
+  background:radial-gradient(ellipse 65% 300px at var(--wx-horizon) 115px,#fff3dacf,transparent 85%),
+    linear-gradient(transparent 15%,#d3e2ee 65%,transparent);
+  opacity:calc(.24 + var(--wx-fog-op) * .31);
+}
+.wx-sky--fog[data-light="night"] .wx-fog { opacity:calc(.28 - var(--wx-fog-op) * .16); }
+.wx-sky--fog[data-light="night"] .wx-fog-c {
+  background:linear-gradient(transparent,#9db8db 80%,transparent);
+  opacity:calc(.12 + var(--wx-fog-op) * .22);
 }
 @keyframes wxFogDrift {
-  from { transform:translateX(-7%); }
-  to { transform:translateX(7%); }
+  from { transform:translateX(-8%); }
+  to { transform:translateX(8%); }
 }
 
 /* Lightning — thin filament, upper sky only (does not cut through glass cards) */
@@ -2902,6 +2931,7 @@ html[data-motion-effective="off"] .weather-list li {
     transparent 62%);
 }
 .wx-lightning-bolt {
+  mask-image:linear-gradient(transparent, #000 21%, #000 55%, transparent 85%);
   opacity: var(--wx-bolt-opacity, .85);
   position: absolute;
   inset: 0;

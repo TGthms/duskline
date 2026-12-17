@@ -1,6 +1,5 @@
-const CACHE = 'duskline-shell-v127';
+const CACHE = 'duskline-shell-v128';
 const SHELL = [
-  './',
   './index.html',
   './privacy.html',
   './terms.html',
@@ -11,6 +10,7 @@ const SHELL = [
   './src/js/data/legal/packs/en.json',
   './assets/world-land.svg',
   './assets/sky-clouds.webp',
+  './assets/sky-mist.webp',
   './assets/WORLD-MAP-LICENSE.txt',
   './manifest.webmanifest',
   './assets/fonts/public-sans-latin.woff2',
