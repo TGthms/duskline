@@ -579,7 +579,7 @@ test('the empty My Sky message uses dark readable text on the light canvas', asy
   expect(await message.evaluate(el => getComputedStyle(el).color)).toBe('rgb(36, 73, 102)');
 });
 
-test('mobile city details keep the reduced blur treatment while scrolling', async ({ page }) => {
+test('mobile city details avoid backdrop blur while scrolling', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await stubWeather(page, null);
   await page.goto('/');
@@ -593,7 +593,7 @@ test('mobile city details keep the reduced blur treatment while scrolling', asyn
     backdrop: getComputedStyle(element).backdropFilter
   }));
   expect(appearance.mobileLite).toBe('true');
-  expect(appearance.backdrop).toContain('blur(20px)');
+  expect(appearance.backdrop).toBe('none');
 
   const scroll = page.locator('#weatherDetailScroll');
   const dimensions = await scroll.evaluate(element => ({
@@ -603,6 +603,7 @@ test('mobile city details keep the reduced blur treatment while scrolling', asyn
   expect(dimensions.scrollHeight).toBeGreaterThan(dimensions.clientHeight);
   await scroll.evaluate(element => { element.scrollTop = element.scrollHeight; });
   await expect.poll(() => scroll.evaluate(element => element.scrollTop)).toBeGreaterThan(0);
+  await expect(card).toHaveCSS('backdrop-filter','none');
 });
 
 test('detail actions stay in the top right and the footer uses the current year', async ({ page }) => {

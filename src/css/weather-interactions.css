@@ -169,6 +169,8 @@ body.duskline .weather-detail-bar :is(#weatherDetailBack, #weatherDetailFav, #we
   color: #fff !important;
   border: 1px solid rgba(255,255,255,.4) !important;
   box-shadow: 0 2px 12px rgba(0,0,0,.18) !important;
+  /* Adopt the sky tint together when daylight data arrives. */
+  transition-property: transform, box-shadow, color !important;
   flex: 0 0 48px !important;
   width: 48px !important; height: 48px !important;
   min-width: 48px !important; min-height: 48px !important;
