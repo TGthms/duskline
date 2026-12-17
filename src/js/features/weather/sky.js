@@ -474,61 +474,30 @@
       el.style.setProperty('--wx-sun-left', pos.left.toFixed(1) + '%');
       el.style.setProperty('--wx-sun-top', pos.top.toFixed(1) + '%');
       el.style.setProperty('--wx-sun-size', pos.size.toFixed(0) + 'px');
-      // Per-card cloud offsets so rows don't look stamped
+      const listStatic = WEATHER_STATIC_LIST_FX && isRow;
+      const intensity = precipIntensity(code, opts.precipMm);
       if (!isRow && !opts.noOrnaments) {
         ensureOrnaments(el);
         detailLight(el, code, night, opts);
-      }
-      const c1x = ((seed * 17) % 30) - 10;
-      const c2x = ((seed * 29) % 40) - 15;
-      const c3x = ((seed * 13) % 25) - 8;
-      el.style.setProperty('--wx-cloud-1-x', c1x + '%');
-      el.style.setProperty('--wx-cloud-2-x', c2x + '%');
-      el.style.setProperty('--wx-cloud-3-x', c3x + '%');
-      const isPrecipFx = s.fx === 'rain' || s.fx === 'storm' || s.fx === 'snow';
-      const isClear = s.fx === 'clear' || s.fx === 'clear-dawn' || s.fx === 'clear-dusk' || s.fx === 'clear-night';
-      el.style.setProperty('--wx-cloud-op', isPrecipFx ? '0.9' : (s.fx === 'fog' ? '0.2' : ((code === 3) ? '0.92' : (code === 2 ? (night ? '0.3' : '0.72') : (isClear ? '0' : '0.5')))));
-      el.style.setProperty('--wx-rain-skew', rainSkewDeg(opts.windDeg, opts.windMs).toFixed(1) + 'deg');
-      el.style.setProperty('--wx-drift-x', rainSkewDeg(opts.windDeg, 6) < 0 ? '-8%' : '8%');
-      const windMs = opts.windMs;
-      const rainDur = (!Number.isFinite(windMs) || windMs < 0)
-        ? 1.15
-        : Math.max(0.88, 1.32 - Math.min(0.4, windMs / 28));
-      el.style.setProperty('--wx-rain-dur', rainDur.toFixed(2) + 's');
-      const visibility = opts.visibility;
-      const density = Number.isFinite(visibility) && visibility >= 0
-        ? 1 - Math.min(visibility / 1400, 1) : .5;
-      el.style.setProperty('--wx-fog-op', density.toFixed(2));
-      const uv = Number(opts.uv);
-      const corona = (!night && Number.isFinite(uv)) ? Math.max(0.4, Math.min(1, uv / 8)) : (night ? 0 : 0.7);
-      el.style.setProperty('--wx-corona-op', String(corona));
-      if (Number.isFinite(windMs)) {
-        el.style.setProperty('--wx-cloud-drift', Math.max(0.6, Math.min(1.45, 0.75 + windMs / 22)).toFixed(2));
-      } else {
-        el.style.setProperty('--wx-cloud-drift', '1');
-      }
-
-      // List rows: static (no rain particles or precip veils). Detail view: full animated FX.
-      const listStatic = WEATHER_STATIC_LIST_FX && isRow;
-      const intensity = precipIntensity(code || 0, opts.precipMm);
-      const rowScale = isRow ? 0.55 : 1;
-      let rainOp = 0;
-      if (!listStatic && intensity > 0) {
-        if (level === 'reduced') {
-          rainOp = Math.min(0.42, 0.28 + intensity * 0.2) * rowScale;
-        } else {
-          // Light ~0.35 → heavy ~0.58 (capped for comfort)
-          rainOp = Math.min(0.58, 0.32 + intensity * 0.32) * rowScale;
+        const wind = opts.windMs;
+        const drift = Number.isFinite(wind) ? Math.max(.6, Math.min(1.45, .75 + wind / 22)) : 1;
+        el.style.setProperty('--wx-cloud-drift', drift.toFixed(2));
+        el.style.setProperty('--wx-drift-x', rainSkewDeg(opts.windDeg, 6) < 0 ? '-8%' : '8%');
+        const visibility = opts.visibility;
+        const density = Number.isFinite(visibility) && visibility >= 0
+          ? 1 - Math.min(visibility / 1400, 1) : .5;
+        el.style.setProperty('--wx-fog-op', density.toFixed(2));
+        el.dataset.wxIntensity = intensity < .4 ? 'light' : intensity < .72 ? 'med' : 'heavy';
+        const fx = precipHostFor(el);
+        if (fx && intensity > 0 && level !== 'off') {
+          configurePrecip(fx, opts, intensity, drift, level);
         }
       }
-      el.style.setProperty('--wx-rain-opacity', String(rainOp));
-      el.dataset.wxIntensity = intensity < 0.4 ? 'light' : intensity < 0.72 ? 'med' : 'heavy';
 
       if (level === 'off') {
         el.style.setProperty('--wx-fx-bg', 'none');
         el.style.setProperty('--wx-fx-bg-2', 'none');
         el.style.setProperty('--wx-fx-opacity', '0');
-        el.style.setProperty('--wx-rain-opacity', '0');
         if (isRow || opts.noOrnaments) {
           paintSkyModeClassOnly(el, code || 0, hour, { isRow: isRow, night, staticFx: true });
         } else {
@@ -681,81 +650,111 @@
       return box;
     }
 
-    // Paint each particle plane once. CSS translates it by one full tile,
-    // so drops cross the loop boundary without a jump or a per-frame draw.
-    function paintParticles(node, snow, depth) {
-      if (node.style.backgroundImage) return;
-      const canvas = document.createElement('canvas');
-      canvas.width = 1024;
-      canvas.height = 512;
-      const ctx = canvas.getContext('2d');
-      if (!ctx) return;
-      ctx.scale(2,2);
-      const count = snow ? 46 : [68, 50, 19][depth];
+    function configurePrecip(fx, opts, intensity, drift, level) {
+      const wind = opts.windMs;
+      const skew = rainSkewDeg(opts.windDeg, wind);
+      // Skew is centred on the 380px precipitation window. The fall runs
+      // inside the skew, so only half the window contributes to each margin.
+      const margin = Math.ceil(190 * Math.tan(Math.abs(skew) * Math.PI / 180));
+      const duration = !Number.isFinite(wind) || wind < 0
+        ? 1.15 : 1.32 - Math.min(.4, wind / 28);
+      const opacity = level === 'reduced'
+        ? Math.min(.42, .28 + intensity * .2)
+        : Math.min(.58, .32 + intensity * .32);
+      fx.style.setProperty('--wx-rain-skew', skew.toFixed(1) + 'deg');
+      fx.style.setProperty('--wx-wind-margin', (margin + 2) + 'px');
+      fx.style.setProperty('--wx-particle-x', ((opts.seed || 0) * 37 % 997) + 'px');
+      fx.style.setProperty('--wx-rain-dur', duration.toFixed(2) + 's');
+      fx.style.setProperty('--wx-rain-opacity', String(opacity));
+      fx.style.setProperty('--wx-cloud-drift', drift.toFixed(2));
+    }
+
+    function wrapPositions(position, before, after, span) {
+      if (position < before) return [position, position + span];
+      if (position + after > span) return [position, position - span];
+      return [position];
+    }
+
+    // Each depth shares a single vector tile across visits. The browser can
+    // rasterize it at display scale without a synchronous canvas readback.
+    function particleTile({ count, radius, length }) {
+      const gradient = length
+        ? '<linearGradient id="p" x2="0" y2="1"><stop stop-color="#e3f2ff" stop-opacity="0"/>' +
+          '<stop offset=".88" stop-color="#eff8ff" stop-opacity=".88"/><stop offset="1" stop-color="#eff8ff" stop-opacity="0"/></linearGradient>'
+        : '<radialGradient id="p"><stop stop-color="white"/><stop offset=".4" stop-color="#f3faff" stop-opacity=".8"/>' +
+          '<stop offset="1" stop-color="#eef6ff" stop-opacity="0"/></radialGradient>';
+      const parts = ['<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 256" preserveAspectRatio="none">',
+        '<defs>', gradient, '</defs><g fill="url(#p)">'];
       for (let i = 0; i < count; i++) {
-        const x = Math.random()*512, y = Math.random()*256;
-        const size = randRange(.64,1.22);
-        const radius = size * (snow ? .95+depth : [.6,.87,1.32][depth]);
-        ctx.globalAlpha = randRange(.55,1);
-        for (const offset of [-256,0,256]) {
-          const top = y + offset;
-          if (snow) {
-            const flake = ctx.createRadialGradient(x,top,0,x,top,radius*1.45);
-            flake.addColorStop(0,'white');
-            flake.addColorStop(.4,'#f3faffcc');
-            flake.addColorStop(1,'#eef6ff00');
-            ctx.fillStyle = flake;
-            ctx.fillRect(x-radius*1.5,top-radius*1.5,radius*3,radius*3);
-          } else {
-            const length = size * [11,18,29][depth];
-            const trail = ctx.createLinearGradient(x,top,x,top+length);
-            trail.addColorStop(0,'#e3f2ff00');
-            trail.addColorStop(.88,'#eff8ffe0');
-            trail.addColorStop(1,'#eff8ff00');
-            ctx.fillStyle = trail;
-            ctx.beginPath();
-            ctx.moveTo(x,top);
-            ctx.lineTo(x+radius,top+length);
-            ctx.lineTo(x-radius,top+length);
-            ctx.fill();
+        const x = Math.random() * 1024, y = Math.random() * 256;
+        const size = randRange(.64, 1.22);
+        const r = radius * size;
+        const opacity = randRange(.55, 1).toFixed(2);
+        const height = length ? length * size : r;
+        // Wrap particles crossing either edge, including at the corners.
+        const xs = wrapPositions(x, r, r, 1024);
+        const ys = wrapPositions(y, length ? 0 : r, height, 256);
+        for (const px of xs) {
+          for (const py of ys) {
+            const left = px.toFixed(2), top = py.toFixed(2);
+            parts.push(length
+              ? '<path opacity="' + opacity + '" d="M' + left + ' ' + top +
+                'l' + r.toFixed(2) + ' ' + height.toFixed(2) + 'h-' + (2*r).toFixed(2) + 'Z"/>'
+              : '<circle opacity="' + opacity + '" cx="' + left + '" cy="' + top + '" r="' + r.toFixed(2) + '"/>');
           }
         }
       }
-      node.style.backgroundImage = 'url(' + canvas.toDataURL() + ')';
+      parts.push('</g></svg>');
+      return 'url("data:image/svg+xml,' + encodeURIComponent(parts.join('')) + '")';
     }
 
+    const planes = {
+      rain: [
+        { depth: 'far', count: 136, radius: .6, length: 11 },
+        { count: 100, radius: .87, length: 18 },
+        { depth: 'near', count: 38, radius: 1.32, length: 29 }
+      ],
+      snow: [
+        { depth: 'far', count: 92, radius: 1.38 },
+        { count: 92, radius: 2.83 }
+      ]
+    };
+
     function ensurePrecip(host, mode) {
-      if (!host) return null;
+      const rain = mode === 'rain' || mode === 'storm';
+      const snow = mode === 'snow';
       let box = host.querySelector('.wx-precip');
-      const needRain = mode === 'rain' || mode === 'storm';
-      const needSnow = mode === 'snow';
-      const needBolt = mode === 'storm';
+      if (!rain && !snow) {
+        box?.remove();
+        return;
+      }
       if (!box) {
-        if (!needRain && !needSnow && !needBolt) return null;
         box = document.createElement('div');
         box.className = 'wx-precip';
         box.setAttribute('aria-hidden', 'true');
         host.appendChild(box);
       }
-      function ensureChild(sel, html) {
-        if (box.querySelector(sel)) return;
-        box.insertAdjacentHTML('beforeend', html);
+      // Keep the current fall phase through refreshes and rain/storm changes.
+      const kind = snow ? 'snow' : 'rain';
+      if (box.dataset.kind !== kind) {
+        box.dataset.kind = kind;
+        box.replaceChildren();
+        const name = 'wx-' + kind;
+        for (const layer of planes[kind]) {
+          const plane = document.createElement('div');
+          plane.classList.add('wx-ornament', name);
+          if (layer.depth) plane.classList.add(name + '-' + layer.depth);
+          layer.image ||= particleTile(layer);
+          plane.style.backgroundImage = layer.image;
+          box.appendChild(plane);
+        }
       }
-      if (needRain) {
-        ensureChild('.wx-rain-far', '<div class="wx-ornament wx-rain wx-rain-far"></div>');
-        ensureChild('.wx-rain:not(.wx-rain-far):not(.wx-rain-near)', '<div class="wx-ornament wx-rain"></div>');
-        ensureChild('.wx-rain-near', '<div class="wx-ornament wx-rain wx-rain-near"></div>');
-        box.querySelectorAll('.wx-rain').forEach((node, depth) => paintParticles(node, false, depth));
+      const lightning = box.querySelector('.wx-lightning');
+      if (mode !== 'storm') lightning?.remove();
+      else if (!lightning) {
+        box.insertAdjacentHTML('beforeend',
+          '<div class="wx-ornament wx-lightning"><div class="wx-lightning-flash"></div></div>');
       }
-      if (needSnow) {
-        ensureChild('.wx-snow-far', '<div class="wx-ornament wx-snow wx-snow-far"></div>');
-        ensureChild('.wx-snow:not(.wx-snow-far):not(.wx-snow-haze)', '<div class="wx-ornament wx-snow"></div>');
-        box.querySelectorAll('.wx-snow').forEach((node, depth) => paintParticles(node, true, depth));
-      }
-      if (needBolt) {
-        ensureChild('.wx-lightning', '<div class="wx-ornament wx-lightning"><div class="wx-lightning-flash"></div><svg class="wx-lightning-bolt" viewBox="0 0 240 90" preserveAspectRatio="xMidYMin meet"></svg></div>');
-      }
-      return box;
     }
 
     function precipHostFor(skyHost) {

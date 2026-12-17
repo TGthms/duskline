@@ -953,6 +953,47 @@ test('city sky retains its scene on scroll and suspends motion while a chart cov
   await expect.poll(() => fx.evaluate(el => !!el._wxBolt)).toBe(true);
 });
 
+test('precipitation survives a refresh, changes depth and releases inactive layers', async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem('duskline-motion', 'full'));
+  await page.goto('/?city=paris');
+  await expect(page.locator('.weather-hourly-item').first()).toBeVisible();
+  const result = await page.evaluate(async () => {
+    const sky = document.getElementById('weatherDetailSky');
+    const fx = document.getElementById('weatherDetailFx');
+    const api = window.DusklineWeather.factories.sky({ motionLevel: () => 'full' });
+    function paint(code, windDeg = 270) {
+      api.applySky(sky, code, null, { night: false, windMs: 15, windDeg, seed: 12 });
+    }
+    async function visibleLayers(selector) {
+      const layers = Array.from(fx.querySelectorAll(selector)).filter(el => el.offsetWidth > 0);
+      for (const layer of layers) {
+        const image = new Image();
+        image.src = getComputedStyle(layer).backgroundImage.slice(5, -2);
+        await image.decode();
+      }
+      return layers.length;
+    }
+    paint(51);
+    const drizzle = await visibleLayers('.wx-rain');
+    const plane = fx.querySelector('.wx-rain-far');
+    const fall = plane.getAnimations()[0];
+    paint(65);
+    const rain = await visibleLayers('.wx-rain');
+    paint(95);
+    const continued = !!fall && fx.querySelector('.wx-rain-far').getAnimations()[0] === fall;
+    const west = new DOMMatrix(getComputedStyle(plane).transform).c;
+    paint(75, 90);
+    const snow = await visibleLayers('.wx-snow');
+    const east = new DOMMatrix(getComputedStyle(fx.querySelector('.wx-snow')).transform).c;
+    const clearedRain = !fx.querySelector('.wx-rain, .wx-lightning') && !fx._wxBolt;
+    paint(0);
+    return { drizzle, rain, continued, snow, windReversed: west > 0 && east < 0,
+      clearedRain, clearedSnow: !fx.querySelector('.wx-precip') };
+  });
+  expect(result).toEqual({ drizzle: 2, rain: 3, continued: true, snow: 2,
+    windReversed: true, clearedRain: true, clearedSnow: true });
+});
+
 test('sun tile is compact on a normal card and rich when wide', async ({ page }) => {
   await page.setViewportSize({ width: 1100, height: 900 });
   await page.goto('/');
