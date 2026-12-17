@@ -3403,6 +3403,8 @@
       const target = Array.from(detailMods.querySelectorAll('button')).find(button =>
         button.dataset[focusKey] === focused.dataset[focusKey]);
       target?.focus({preventScroll:true});
+    } else if (focused?.matches('.weather-detail-attrib a')) {
+      detailMods.querySelector('.weather-detail-attrib a')?.focus({preventScroll:true});
     }
     // Restore any expanded alerts the user had open before this re-render
     if (keepAlertOpen && keepAlertOpen.length) alertsApi.restoreOpenAlertTitles(keepAlertOpen);

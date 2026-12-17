@@ -2079,7 +2079,7 @@ test('real city buttons keep keyboard boundaries and haptics survive icon replac
   await page.goto('/?city=tokyo');
   await expect(page.locator('#weatherModules .weather-hourly-item').first()).toBeVisible();
   expect(await page.locator('button input').count()).toBe(0);
-  const last=page.locator('#weatherModules [data-sheet="sun"]');
+  const last=page.locator('#weatherModules .weather-detail-attrib a');
   await page.locator('#weatherDetailBack').focus();
   await page.keyboard.press('Shift+Tab');
   await expect(last).toBeFocused();
@@ -2188,7 +2188,11 @@ test.describe('native iOS tap feedback',()=>{
     await page.locator('#weatherDetailBack').focus();await page.keyboard.press('Shift+Tab');
     await expect(page.locator('#weatherToast button')).toBeFocused();
     await page.keyboard.press('Shift+Tab');
+    const credit=page.locator('#weatherModules .weather-detail-attrib a');
+    await expect(credit).toBeFocused();
+    await page.keyboard.press('Shift+Tab');
     await expect(page.locator('#weatherModules [data-sheet="sun"]')).toBeFocused();
+    await page.keyboard.press('Tab');await expect(credit).toBeFocused();
     await page.keyboard.press('Tab');await expect(page.locator('#weatherToast button')).toBeFocused();
     await page.keyboard.press('Tab');await expect(page.locator('#weatherDetailBack')).toBeFocused();
   });
