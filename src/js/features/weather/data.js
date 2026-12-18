@@ -484,7 +484,7 @@
         }
         const cur = pack.weather.current || {};
         const ocur = om.weather.current || {};
-        ['temperature_2m', 'weather_code', 'relative_humidity_2m', 'apparent_temperature', 'surface_pressure', 'visibility', 'wind_speed_10m', 'wind_direction_10m', 'wind_gusts_10m', 'is_day'].forEach(function (k) {
+        ['temperature_2m', 'weather_code', 'relative_humidity_2m', 'apparent_temperature', 'surface_pressure', 'visibility', 'cloud_cover', 'cloud_cover_low', 'cloud_cover_mid', 'cloud_cover_high', 'dew_point_2m', 'wind_speed_10m', 'wind_direction_10m', 'wind_gusts_10m', 'is_day'].forEach(function (k) {
           if (cur[k] == null && ocur[k] != null) cur[k] = ocur[k];
         });
         if (ocur.precipitation != null) cur.precipitation = ocur.precipitation;
@@ -563,6 +563,9 @@
             wind_speed_10m: oh.wind_speed_10m || h.wind_speed_10m || null,
             wind_gusts_10m: oh.wind_gusts_10m || h.wind_gusts_10m || null,
             wind_direction_10m: oh.wind_direction_10m || h.wind_direction_10m || null,
+            cloud_cover: oh.cloud_cover,
+            visibility: oh.visibility,
+            dew_point_2m: oh.dew_point_2m,
             uv_index: oh.uv_index || h.uv_index || null
           };
           pack.weather.hourly = merged;

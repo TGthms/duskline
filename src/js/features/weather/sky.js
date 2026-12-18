@@ -167,7 +167,7 @@
           wrap.appendChild(svg);
         }
         const hit = paintBoltSvg(svg);
-        wrap.style.setProperty('--wx-bolt-opacity', Math.random() < .4 ? '0' : '.85');
+        wrap.style.setProperty('--wx-bolt-opacity', Math.random() < .72 ? '0' : '.76');
         wrap.style.setProperty('--wx-bolt-x', hit.x.toFixed(1) + '%');
         wrap.classList.remove('is-flash', 'is-flash-2');
         wrap.classList.add('is-leader');
@@ -192,10 +192,10 @@
           });
         });
         const heavy = host.getAttribute('data-wx-intensity') === 'heavy';
-        const gap = heavy ? (2400 + Math.random() * 5200) : (4200 + Math.random() * 9000);
+        const gap = heavy ? randRange(4100, 11500) : randRange(8300, 24000);
         host._wxBolt = window.setTimeout(fire, gap);
       };
-      host._wxBolt = window.setTimeout(fire, 600 + Math.random() * 1800);
+      host._wxBolt = window.setTimeout(fire, randRange(1800, 6700));
     }
 
     function celestialPos(hour, isRow) {
@@ -264,7 +264,7 @@
     function precipIntensity(code, precipMm) {
       const c = code || 0;
       let base = 0;
-      if (c >= 95) base = 0.88;
+      if (c >= 95) base = c === 95 ? .58 : c === 96 ? .7 : .94;
       else if (c === 82 || c === 65 || c === 67) base = 0.92;
       else if (c === 81 || c === 63 || c === 55 || c === 57) base = 0.68;
       else if (c === 80 || c === 61 || c === 53) base = 0.48;
@@ -328,6 +328,7 @@
         ctx.fillRect(x-halo, y-halo, halo*2, halo*2);
       }
       el.querySelectorAll('.wx-stars i').forEach((point, i) => {
+        point.style.animationDuration = (7 + sample() * 10).toFixed(2) + 's';
         point.style.left = ([6,61,84,17][i] + sample()*10) + '%';
         point.style.top = ([92,74,202,255][i] + sample()*40) + 'px';
       });
@@ -336,13 +337,13 @@
 
     // Shade a small sphere once per hour. A stable relief field keeps the
     // same markings as the terminator moves across the face.
-    function paintMoon(el, now) {
+    function paintMoon(el, now, bodies) {
       const canvas = el.querySelector('.wx-moon canvas');
       const hour = String(Math.floor(now / 3600000));
       if (!canvas || canvas.dataset.hour === hour) return;
       const ctx = canvas.getContext('2d');
       if (!ctx) return;
-      const phase = (now - Date.UTC(2000, 0, 6, 18, 14)) / (29.53059 * 86400000);
+      const phase = bodies?.phase ?? (now - Date.UTC(2000, 0, 6, 18, 14)) / (29.53059 * 86400000);
       const angle = phase * 2 * Math.PI;
       const sx = Math.sin(angle), sz = -Math.cos(angle);
       const size = canvas.width;
@@ -366,14 +367,17 @@
           const relief = noise(i,j,.18)*.55 + noise(i,j,.47)*.25 + random()*.2;
           const light = sx*x + sz*z + (relief-.5)*.08*Math.abs(sx);
           if (light <= 0) continue;
-          const seas = noise(i,j,.036)*.7 + relief*.3;
+          // Broad maria keep the same silhouette across changing phases.
+          const basin = Math.max(0, 1 - ((x+.37)**2 + (y+.28)**2) * 4,
+            1 - ((x-.27)**2 + (y+.1)**2) * 9, 1 - ((x-.58)**2 + (y+.34)**2) * 24);
+          const seas = noise(i,j,.036)*.57 + relief*.25 + basin*.34;
           const tone = 1 - Math.max(0, seas-.48)*.82 + (relief-.5)*.23;
           const value = 251 * tone * Math.pow(light,.22);
           const k = (j*size+i)*4;
           pixels.data[k] = value*.96;
           pixels.data[k+1] = value;
           pixels.data[k+2] = value*1.06;
-          pixels.data[k+3] = 255*Math.min(1,light*15,(1-r2)*36);
+          pixels.data[k+3] = 255*Math.min(1,light*10,(1-r2)*36);
         }
       }
       ctx.putImageData(pixels,0,0);
@@ -381,34 +385,38 @@
     }
 
     function detailLight(el, code, night, opts) {
-      const now = Date.now();
-      const daylight = opts.sunset - opts.sunrise;
-      const solar = daylight > 0 && daylight < 86400000;
-      const progress = solar ? (now - opts.sunrise) / daylight : (opts.hour - 6) / 14;
-      const edge = Math.min(now - opts.sunrise, opts.sunset - now) / 60000;
-      const warmth = solar ? Math.max(0, 1 - Math.abs(edge) / (night ? 42 : 70)) : 0;
-      const east = progress < 0.5;
-      const x = night ? 82 : east ? 12 : 88;
-      const y = night ? 126 : 196 - 88 * Math.sin(Math.PI * Math.max(0, Math.min(1, progress)));
-      el.style.setProperty('--wx-sun-left', x + '%');
-      el.style.setProperty('--wx-sun-top', y + 'px');
-      el.style.setProperty('--wx-sun-size', night ? 'clamp(40px, 5vw, 68px)' : 'clamp(32px, 4vw, 58px)');
-      el.style.setProperty('--wx-cloud-origin', (20 + (opts.seed || 0) % 60) + '%');
-      el.style.setProperty('--wx-horizon', east ? '8%' : '92%');
-      el.style.setProperty('--wx-warmth', (code <= 2 ? warmth : warmth * .22).toFixed(2));
+      const light = W.atmosphere.lighting(code, night, opts);
+      const {bodies, x, y, horizon, warmth, haze, cloud, stars, moonVisible} = light;
+      const set = (key, value) => el.style.setProperty('--wx-' + key, value);
+      set('sun-left', x + '%');
+      set('sun-top', y + 'px');
+      set('sun-size', night ? 'clamp(36px, 4.6vw, 62px)' : 'clamp(25px, 3.2vw, 46px)');
+      set('sun-power', Math.min(1, Math.max(0, (y - 36) / 57)) * (1 - .78 * cloud));
+      set('moon-angle', (bodies?.rotation ?? 24) + 'deg');
+      el.toggleAttribute('data-moon', moonVisible);
+      set('cloud-origin', (15 + (opts.seed || 0) % 70) + '%');
+      set('horizon', horizon + '%');
+      set('warmth', (warmth * (code <= 2 ? 1 : .24)).toFixed(3));
+      set('blue-hour', night && code <= 2 ? light.twilight.toFixed(3) : 0);
+      set('haze', haze.toFixed(2));
+      set('stars', stars.toFixed(2));
+      set('cloud-opacity', (.53 + cloud * .46).toFixed(2));
+      set('cirrus', Math.min(.5, .16 + (opts.high ?? 25) * .003).toFixed(2));
+      set('ceiling', Math.round(((opts.low ?? 40) - (opts.mid ?? 40)) * .42) + 'px');
       el.dataset.light = night ? 'night' : 'day';
       el.dataset.cover = code === 0 ? 'clear' : code === 1 ? 'thin' : 'cloudy';
-      // AQI is a weak haze cue, not a visibility measurement. Always use the
-      // same scale regardless of the user's preferred reporting convention.
-      const pollution = Number.isFinite(opts.usAqi) ? Math.min(1, Math.max(0, (opts.usAqi-60)/240)) : 0;
-      const mist = Number.isFinite(opts.visibility) && opts.visibility >= 0
-        ? Math.max(0, 1-opts.visibility/9000) : 0;
-      const haze = code <= 3 ? Math.max(pollution*.72, mist) : 0;
-      el.style.setProperty('--wx-haze', haze.toFixed(2));
-      el.toggleAttribute('data-meteor', night && code === 0 && !warmth && haze < .24 && motionFull());
+      const meteor = night && code === 0 && light.twilight === 0 && haze < .24 && motionFull();
+      if (meteor && !el.hasAttribute('data-meteor')) {
+        set('meteor-delay', randRange(22, 165).toFixed(1) + 's');
+        set('meteor-x', randRange(26, 94).toFixed(1) + '%');
+        set('meteor-time', randRange(.5, 1.1).toFixed(2) + 's');
+        set('meteor-angle', randRange(-37, -14).toFixed(1) + 'deg');
+        set('meteor-length', randRange(38, 93).toFixed(1) + 'px');
+      }
+      el.toggleAttribute('data-meteor', meteor);
       if (night && code <= 2 && motionLevel() !== 'off') {
         starField(el, opts.seed || 0);
-        paintMoon(el, now);
+        if (moonVisible) paintMoon(el, opts.at ?? Date.now(), bodies);
       }
     }
 
@@ -480,6 +488,7 @@
         ensureOrnaments(el);
         detailLight(el, code, night, opts);
         const wind = opts.windMs;
+        const gust = Math.max(0, (opts.gust ?? 0) - (wind ?? 0));
         const drift = Number.isFinite(wind) ? Math.max(.6, Math.min(1.45, .75 + wind / 22)) : 1;
         el.style.setProperty('--wx-cloud-drift', drift.toFixed(2));
         el.style.setProperty('--wx-drift-x', rainSkewDeg(opts.windDeg, 6) < 0 ? '-8%' : '8%');
@@ -490,6 +499,10 @@
         el.dataset.wxIntensity = intensity < .4 ? 'light' : intensity < .72 ? 'med' : 'heavy';
         const fx = precipHostFor(el);
         if (fx && intensity > 0 && level !== 'off') {
+          fx.dataset.precip = code >= 96 ? 'hail' : [56,57,66,67].includes(code) ? 'ice'
+            : code < 60 ? 'drizzle' : code >= 80 && code <= 82 ? 'showers' : 'steady';
+          fx.style.setProperty('--wx-flake', (opts.temperature >= -1 && opts.temperature != null ? 1.15 : opts.temperature < -7 ? .76 : 1));
+          fx.style.setProperty('--wx-gust', String(Math.min(1, gust / 12)));
           configurePrecip(fx, opts, intensity, drift, level);
         }
       }
@@ -690,17 +703,17 @@
         const size = randRange(.64, 1.22);
         const r = radius * size;
         const opacity = randRange(.55, 1).toFixed(2);
-        const height = length ? length * size : r;
+        const height = length ? length * size : r * randRange(.7, 1.18);
         // Wrap particles crossing either edge, including at the corners.
         const xs = wrapPositions(x, r, r, 1024);
-        const ys = wrapPositions(y, length ? 0 : r, height, 256);
+        const ys = wrapPositions(y, length ? 0 : height, height, 256);
         for (const px of xs) {
           for (const py of ys) {
             const left = px.toFixed(2), top = py.toFixed(2);
             parts.push(length
               ? '<path opacity="' + opacity + '" d="M' + left + ' ' + top +
                 'l' + r.toFixed(2) + ' ' + height.toFixed(2) + 'h-' + (2*r).toFixed(2) + 'Z"/>'
-              : '<circle opacity="' + opacity + '" cx="' + left + '" cy="' + top + '" r="' + r.toFixed(2) + '"/>');
+              : '<ellipse opacity="' + opacity + '" cx="' + left + '" cy="' + top + '" rx="' + r.toFixed(2) + '" ry="' + height.toFixed(2) + '"/>');
           }
         }
       }
@@ -769,7 +782,7 @@
       const veil = sky.cloneNode(false);
       veil.removeAttribute('id');
       veil.classList.add('wx-precip-veil');
-      for (const layer of sky.querySelectorAll('.wx-layer-base, .wx-layer-a, .wx-cloud, .wx-snow-haze')) {
+      for (const layer of sky.querySelectorAll('.wx-layer-base, .wx-layer-a, .wx-layer-b, .wx-cloud, .wx-snow-haze')) {
         veil.appendChild(layer.cloneNode(false));
       }
       fx.after(veil);

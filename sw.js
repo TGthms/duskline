@@ -1,4 +1,4 @@
-const CACHE = 'duskline-shell-v136';
+const CACHE = 'duskline-shell-v137';
 const SHELL = [
   './index.html',
   './privacy.html',
@@ -47,7 +47,7 @@ const SHELL = [
   './src/js/data/weather-locale-registry.js',
   './src/js/data/weather-locale-loader.js',
   './src/js/data/weather-packs/en.json',
-  './src/js/data/duskline-locales.js',
+  './src/js/data/legal/registry.js',
   './src/js/data/legal-i18n.js',
   './src/js/legal.js',
   './src/js/data/dest-weather-cities.js',
@@ -61,6 +61,9 @@ const SHELL = [
   './src/js/features/weather/aqi-math.js',
   './src/js/features/weather/aqi.js',
   './src/js/features/weather/planning.js',
+  './assets/vendor/suncalc/suncalc.js',
+  './assets/vendor/suncalc/LICENSE.txt',
+  './src/js/features/weather/atmosphere.js',
   './src/js/features/weather/sky.js',
   './src/js/features/weather/charts.js',
   './src/js/features/weather/forecast-sheet.js',

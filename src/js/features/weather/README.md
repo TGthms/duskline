@@ -13,6 +13,7 @@ Classic (non-module) scripts loaded by `index.html` in this order:
 | `aqi-math.js` | Pure US and European AQI band and scale helpers |
 | `aqi.js` | AQI data ownership, pollutant detail, scale and outlook rendering (`W.factories.aqi`) |
 | `planning.js` | Pure hourly rain-window planning (`W.planning`) |
+| `atmosphere.js` | City lighting, lunar phase and atmospheric visibility with bundled SunCalc |
 | `sky.js` | Sky / ambient FX (`W.factories.sky`) |
 | `charts.js` | Daily bars + hourly/sun charts (`W.factories.charts`) |
 | `forecast-sheet.js` | Shared date-aware temperature/precipitation renderer (`W.factories.forecastSheet`) |
