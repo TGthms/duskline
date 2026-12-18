@@ -8,3 +8,12 @@
 - Edit source catalogs and run `npm run weather:i18n`. New UI copy needs translations for all 30 picker languages.
 - Review intentional visual changes before updating snapshots. Use unchanged comparison tolerances.
 - Report physical-device and production checks according to evidence. Browser emulation covers engine behavior; device acceptance includes VoiceOver, Home Screen lifecycle, haptics and notification receipt.
+
+## Director workflow
+
+The main conversation owns the user’s goals, architecture, integration, visual acceptance, commits and pushes. For substantial changes, delegate independent tasks in fresh contexts. Use the project roles in `.codex/agents/` when available. Keep simple edits in the main conversation when handoff costs more than the work.
+
+- Give each agent a specific question or outcome, the relevant revision and files, constraints and a verification target. Send only the context needed. Assign each file to one writer at a time.
+- Use `checks` for CI and log triage, `executor` for bounded changes, `reviewer` for independent regression review and `suggestor` for evidence-based design alternatives. Pick roles by need. Use Sol medium for routine work and higher reasoning for ambiguous or consequential decisions.
+- Ask the reviewer to try to break the result before release. Resolve findings against the code and rendered UI. Keep ownership of release checks in the director conversation. Agents return evidence, open risks and changed paths. Only the director stages or publishes.
+- At a handoff, record the last verified commit, active assignments, outstanding risks and next check in a short message. Recheck Git state and CI when resuming.
