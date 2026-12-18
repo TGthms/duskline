@@ -10,6 +10,13 @@ test('CI keeps release and shared-runtime coverage broad while targeting routine
   assert.match(provider.grep,/forecast/);
   const style=classify(['src/css/weather-product.css']);
   assert.equal(style.visual,true);assert.equal(style.grep,'.');
+  for (const path of ['src/js/features/weather/atmosphere.js','src/js/features/weather/explore.js',
+    'src/js/features/weather/sky.js','assets/sky-storm.webp','functions/api/aurora.js']) {
+    const sky = classify([path]);
+    assert.equal(sky.visual, true);
+    assert.equal(sky.browser, true);
+    assert.match('sky preview follows forecast hours', new RegExp(sky.grep));
+  }
   const map=classify(['src/js/features/weather/map.js']);
   assert.equal(map.visual,true);assert.match(map.grep,/geograph/);
   const navigation=classify(['src/js/features/weather/navigation.js']);

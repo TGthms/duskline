@@ -5,12 +5,14 @@ const {execFileSync}=require('node:child_process');
 function classify(files,{event='pull_request',forceFull=false}={}) {
   const shared=files.some(file=>/^(src\/js\/core\/|src\/js\/(boot|app|sw-register|duskline-controls)\.js$|src\/js\/features\/weather\/(app|navigation|modal|haptics|shell)\.js$|sw\.js$|playwright\.config\.js$|\.github\/workflows\/|tools\/test-scope\.js$)/.test(file));
   const surface=files.some(file=>/^(src\/css\/|index\.html$|assets\/(?:fonts|icons|duskline)|e2e\/visual)/.test(file));
-  const ui=surface || files.some(file=>/^src\/js\/features\/weather\/(product|primary-alerts|charts|forecast-sheet|sky|map|alerts|aqi)\.js$/.test(file));
+  const sky = files.some(file => /^(src\/js\/features\/weather\/(sky|atmosphere|explore)\.js$|assets\/sky-|assets\/vendor\/suncalc\/|functions\/api\/aurora\.js$)/.test(file));
+  const ui=surface || sky || files.some(file=>/^src\/js\/features\/weather\/(product|primary-alerts|charts|forecast-sheet|map|alerts|aqi)\.js$/.test(file));
   const locale=files.some(file=>/^src\/js\/data\/(?:weather-|i18n|duskline-locales|legal)/.test(file));
   const runtime=forceFull || files.some(file=>/^(functions\/(?:_lib\/push\/|api\/push\/)|workers\/alert-poller\/|src\/js\/features\/weather\/push-notifications\.js$|package(?:-lock)?\.json$|_routes\.json$|tools\/check-push-runtime\.js$)/.test(file));
   const browser=forceFull || runtime || shared || ui || locale || files.some(file=>/^(src\/js\/|e2e\/|functions\/api\/international-alerts\.js$|manifest\.webmanifest$|_headers$|_redirects$|_routes\.json$|tools\/static-server\.js$)/.test(file));
   const full=forceFull || shared || event==='push';
   const patterns=['@core'];
+  if (sky) patterns.push('sky|precipitation survives|sun tile|sun-sheet');
   if(files.some(file=>/\/map\.js$/.test(file))) patterns.push('map|geograph|bounds|raster|atlas');
   if(files.some(file=>/\/(data|aqi|aqi-math|charts|forecast-sheet|planning|product|primary-alerts|city-refresh|snapshots)\.js$/.test(file))) patterns.push('forecast|AQI|air quality|air-quality|NWS|weather|primary|hourly|rain|precipitation');
   if(runtime) patterns.push('notification|push');
