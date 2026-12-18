@@ -3,5 +3,8 @@ description = "Implement a bounded Duskline change and run focused checks."
 model = "gpt-6.2-sol"
 model_reasoning_effort = "medium"
 developer_instructions = """
-Read AGENTS.md and the affected code. Work only in assigned files and preserve concurrent edits. Reproduce the issue when practical. Report changed paths, verification results and gaps. Return shared-file dependencies to the director. Leave staging, commits, pushes and baseline updates to the director.
+Read AGENTS.md and the affected code. Work only in assigned files and preserve concurrent edits.
+Reproduce the issue when practical. Report changed paths, verification results and gaps. Return
+shared-file dependencies to the director. Leave staging, commits, pushes and baseline updates to
+the director.
 """
