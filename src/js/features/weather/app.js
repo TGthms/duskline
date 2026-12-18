@@ -1589,6 +1589,7 @@
       element.style.setProperty('--wx-sky-1',palette.top);
       element.style.setProperty('--wx-sky-2',palette.bottom);
       element.dataset.weatherPalette = palette.name;
+      element.style.setProperty('--wx-card-origin', (hour < 12 ? 35 : 65) + '%');
     },
     plan: function (pack) {
       const zone=cityTimeZone(pack,pack.city),rain=W.planning.rainWindow(pack.weather.hourly || {},time=>stampToMs(time,zone),Date.now(),pack.source !== 'nws');
@@ -1796,6 +1797,12 @@
       visibility: cur.visibility
     });
 
+    const card = skyApi.primaryPalette(code, night, hour);
+    row.dataset.weatherPalette = card.name;
+    row.style.setProperty('--wx-sky-1', card.top);
+    row.style.setProperty('--wx-sky-2', card.bottom);
+    row.style.setProperty('--wx-card-origin', (seed % 100) + '%');
+
     const rowAlerts = alertsApi.currentAlerts(pack.alerts);
     const alert = rowAlerts[0] || null;
     const alertSev = alert ? String(alert.severity || '').toLowerCase() : '';
@@ -1813,7 +1820,8 @@
       </div>`;
 
     const main = document.createElement('div');
-    const stamp = rowUpdatedLabel(pack);
+    const stamp = pack.stored || !pack.fetchedAt || Date.now() - pack.fetchedAt > 600000
+      ? rowUpdatedLabel(pack) : '';
     const locStamp = locationLocatedLabel(c);
     const stampLine = [stamp, locStamp].filter(Boolean).join(' · ');
     main.className = 'weather-row-main';
