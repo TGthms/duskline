@@ -33,3 +33,24 @@ test('Open-Meteo accumulation ends at the reported hour and gaps split windows',
   assert.equal(result.end, now + 3600000);
   assert.equal(result.amount, 3);
 });
+
+test('partial hours retain probabilities without implying a remaining amount', () => {
+  const now = Date.parse('2026-12-17T14:58Z');
+  const hourly = {time: ['2026-12-17T15:00Z'], precipitation: [4], precipitation_probability: [80]};
+  const plan = window.DusklineWeather.planning.rainWindow(hourly, Date.parse, now, true);
+  assert.equal(plan.amount, null);
+  assert.equal(plan.peak, 80);
+  assert.equal(plan.end - plan.start, 120000);
+});
+
+test('Now uses observed zero values while saved and future hours keep their forecast', () => {
+  const pack = {weather: {current: {temperature_2m: 0, weather_code: 0},
+    hourly: {temperature_2m: [1], weather_code: [61], precipitation_probability: [0]}}};
+  const {reading} = window.DusklineWeather.planning;
+  const live = reading(pack, 0, 0, 1000);
+  assert.equal(live.code, 0);
+  assert.equal(live.temperature, 0);
+  assert.equal(live.probability, 0);
+  assert.equal(reading(pack, 0, 2000, 1000).code, 61);
+  assert.equal(reading({...pack, stored: true}, 0, 0, 1000).temperature, 1);
+});

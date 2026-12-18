@@ -101,10 +101,17 @@
       const times = hourly.time || [];
       const foundHour = deps.hourlyStart(times, pack);
       const start = foundHour < 0 ? times.length : foundHour;
+      const now = Date.now();
       for (let i = start; i < Math.min(start+8,times.length); i++) {
-        const probability = (hourly.precipitation_probability || [])[i];
-        const label = [deps.clock(times[i],pack),condLabel((hourly.weather_code || [])[i]),fmtTemp((hourly.temperature_2m || [])[i]),probability == null ? '' : Math.round(probability)+'%'].filter(Boolean).join(', ');
-        hours += `<button type="button" class="weather-hourly-item" data-home-hour="${i}" data-hour-at="${deps.stamp(times[i],pack)}" aria-label="${esc(label)}"><div>${esc(deps.shortClock ? deps.shortClock(times[i],pack) : deps.clock(times[i],pack))}</div><div class="ic">${deps.icon((hourly.weather_code || [])[i],deps.night(pack,times[i]))}</div><div class="t">${esc(fmtTemp((hourly.temperature_2m || [])[i]))}</div><div class="p">${(hourly.precipitation_probability || [])[i] != null ? Math.round(hourly.precipitation_probability[i])+'%' : '—'}</div></button>`;
+        const stamp = deps.stamp(times[i], pack);
+        const {live, code, temperature, probability} = W.planning.reading(pack, i, stamp, now);
+        const clock = live ? t('weather.now', 'Now') : deps.clock(times[i], pack);
+        const short = live || !deps.shortClock ? clock : deps.shortClock(times[i], pack);
+        const chance = probability == null ? '—' : Math.round(probability) + '%';
+        const label = [clock, condLabel(code), fmtTemp(temperature), chance].join(', ');
+        hours += `<button type="button" class="weather-hourly-item" data-home-hour="${i}" data-hour-at="${stamp}" aria-label="${esc(label)}">
+          <div>${esc(short)}</div><div class="ic">${deps.icon(code, deps.night(pack, live ? undefined : times[i]))}</div>
+          <div class="t">${esc(fmtTemp(temperature))}</div><div class="p">${chance}</div></button>`;
       }
       const plan=deps.plan ? deps.plan(pack) : '';
       const insight = plan ? '' : deps.insight(pack);

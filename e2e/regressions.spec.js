@@ -210,7 +210,8 @@ test('hourly forecast starts at the new hour and distinguishes missing condition
     const params = new URL(route.request().url()).searchParams;
     if (params.get('latitude') !== '48.85') return route.fallback();
     const forecast = body(false, now, 0);
-    forecast.hourly.weather_code[12] = null;
+    forecast.hourly.weather_code[12] = 95;
+    forecast.hourly.weather_code[14] = null;
     forecast.hourly.weather_code[13] = 0;
     return route.fulfill({ json: forecast });
   });
@@ -218,8 +219,9 @@ test('hourly forecast starts at the new hour and distinguishes missing condition
   const hours = page.locator('#weatherModules .weather-hourly-item');
   await expect(hours.first()).toHaveAttribute('data-hour-at', String(now));
   await expect(hours.first().locator('div').first()).toHaveText('Now');
-  await expect(hours.first()).toHaveAttribute('aria-label', /Unavailable/);
-  await expect(hours.first().locator('use')).toHaveAttribute('href', '#lucide-minus');
+  await expect(hours.first()).toHaveAttribute('aria-label', /Now, Partly cloudy/i);
+  await expect(hours.nth(2)).toHaveAttribute('aria-label', /Unavailable/);
+  await expect(hours.nth(2).locator('use')).toHaveAttribute('href', '#lucide-minus');
   await expect(hours.nth(1)).toHaveAttribute('aria-label', /Clear/);
 });
 

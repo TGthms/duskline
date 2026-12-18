@@ -3194,7 +3194,14 @@
           parts.push(t('weather.conditionsAt', 'Conditions at {time}')
             .replace('{time}', formatClock(cur.time, cityTimeZone(pack, c))));
         }
-        if (pack.fetchedAt) parts.push(rowUpdatedLabel(pack));
+        if (pack.fetchedAt) {
+          const checked = new Date(pack.fetchedAt).toLocaleString(localeTag(), {
+            timeZone: cityTimeZone(pack, c), timeZoneName: 'short',
+            month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit'
+          });
+          const label = pack.stored ? t('weather.savedForecast', 'Saved forecast') : t('weather.checked', 'Checked');
+          parts.push(label + ' ' + checked);
+        }
         const locLab = locationLocatedLabel(c);
         if (locLab) parts.push(locLab);
         detUp.textContent = parts.join(' · ');
@@ -3330,15 +3337,14 @@
           lab = new Date(times[i]).toLocaleTimeString(localeTag(), opts);
         } catch (e) { lab = ''; }
       }
-      const code = hourly.weather_code && hourly.weather_code[i];
       const stamp = stampToMs(times[i], stripTz);
-      const pop = hourly.precipitation_probability && hourly.precipitation_probability[i];
-      const isNow = i === start && !pack.stored && stamp <= nowMs;
-      const temperature = isNow && cur.temperature_2m != null ? cur.temperature_2m : hourly.temperature_2m?.[i];
-      const hourLabel = [formatClock(times[i], stripTz),condLabel(code),fmtTemp(temperature),pop == null ? '' : Math.round(pop)+'%'].filter(Boolean).join(', ');
+      const {live, code, temperature, probability: pop} = W.planning.reading(pack, i, stamp, nowMs);
+      const nowLabel = t('weather.now', 'Now');
+      const hourLabel = [live ? nowLabel : formatClock(times[i], stripTz), condLabel(code),
+        fmtTemp(temperature), pop == null ? '' : Math.round(pop) + '%'].filter(Boolean).join(', ');
       hourlyHtml += `<button type="button" class="weather-hourly-item" data-hour-index="${i}" data-hour-at="${stamp}" aria-label="${escapeHtml(hourLabel)}">
-        <div>${escapeHtml(isNow ? t('weather.now', 'Now') : lab)}</div>
-        <div class="ic">${condIcon(code, isNightForPack(pack, times[i]))}</div>
+        <div>${escapeHtml(live ? nowLabel : lab)}</div>
+        <div class="ic">${condIcon(code, isNightForPack(pack, live ? undefined : times[i]))}</div>
         <div class="t">${fmtTemp(temperature)}</div>
         ${pop != null ? `<div class="p">${Math.round(pop)}%</div>` : ''}
       </button>`;
