@@ -44,6 +44,20 @@
     function selectedCity() { return deps.getPrimary(); }
     function filter(cities) {
       let out = cities.filter(city => !region || !region.value || city.region === region.value);
+      if (sort?.value === 'skies') {
+        const now = Date.now();
+        const scores = new Map(out.map(city => {
+          const code = cache.get(cityKey(city))?.weather?.current?.weather_code;
+          if (code == null) return [city, -1];
+          const sun = W.atmosphere.astronomy(now, city.lat, city.lon)?.elevation;
+          if (code <= 2 && sun >= -7 && sun <= 6) return [city, 5];
+          if (code >= 95) return [city, 4];
+          if ([75,86].includes(code)) return [city, 3];
+          if (code === 0 && sun < -12) return [city, 2];
+          return [city, code > 3 ? 1 : 0];
+        }));
+        out.sort((a,b) => scores.get(b) - scores.get(a));
+      }
       if (sort && sort.value === 'temperature') out.sort((a,b) => (cache.get(cityKey(b))?.weather?.current?.temperature_2m ?? -Infinity) - (cache.get(cityKey(a))?.weather?.current?.temperature_2m ?? -Infinity));
       if (sort && sort.value === 'local-time') out.sort((a,b) => deps.localHour(cache.get(cityKey(a)) || {city:a}) - deps.localHour(cache.get(cityKey(b)) || {city:b}));
       return out;

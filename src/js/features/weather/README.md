@@ -15,6 +15,7 @@ Classic (non-module) scripts loaded by `index.html` in this order:
 | `planning.js` | Pure hourly rain-window planning (`W.planning`) |
 | `atmosphere.js` | City lighting, lunar phase and atmospheric visibility with bundled SunCalc |
 | `sky.js` | Sky / ambient FX (`W.factories.sky`) |
+| `explore.js` | Local sky previews, forecast postcards and astronomy details |
 | `charts.js` | Daily bars + hourly/sun charts (`W.factories.charts`) |
 | `forecast-sheet.js` | Shared date-aware temperature/precipitation renderer (`W.factories.forecastSheet`) |
 | `map.js` | Lazy OpenFreeMap renderer, Open-Meteo weather grid, and local schematic fallback (`W.factories.map`) |

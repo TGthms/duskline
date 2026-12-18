@@ -2651,3 +2651,38 @@ test('backgrounding defers map recovery without spending an attempt',async ({pag
  await expect(page.locator('#weatherMap')).toHaveAttribute('data-map-state','fallback');
  await page.clock.fastForward(40000);expect(styles).toBe(3);
 });
+
+test('sky preview follows forecast hours, exports the selected city and restores Now', async ({page}) => {
+  const now = Date.parse('2026-10-06T12:00Z');
+  await page.clock.setFixedTime(now);
+  await stubWeather(page);
+  await page.route('https://api.open-meteo.com/**', route => {
+    if (!route.request().url().includes('hourly=')) return route.fallback();
+    const forecast = body(false, now, 0);
+    forecast.hourly.weather_code[13] = 75;
+    forecast.hourly.temperature_2m[13] = 0;
+    return route.fulfill({json:forecast});
+  });
+  await page.goto('/?city=paris');
+  const button = page.locator('.wx-preview-open');
+  const hero = page.locator('#weatherDetailHero');
+  await expect(button).toBeVisible();
+  const observed = await hero.locator('.weather-detail-temp').textContent();
+  await button.click();
+  const slider = hero.getByRole('slider');
+  await expect(slider).toBeFocused();
+  await slider.press('ArrowRight');
+  await expect(slider).toHaveAttribute('aria-valuetext', /Heavy snow/i);
+  await expect(page.locator('#weatherDetailSky')).toHaveClass(/wx-sky--snow/);
+  await expect(hero.locator('.weather-detail-temp')).not.toHaveText(observed);
+  const [download] = await Promise.all([page.waitForEvent('download'), hero.locator('[data-postcard]').click()]);
+  expect(download.suggestedFilename()).toMatch(/^duskline-Paris\.png$/);
+  await hero.locator('[data-current]').click();
+  await expect(hero.locator('.weather-detail-temp')).toHaveText(observed);
+  await slider.press('Escape');
+  await expect(button).toBeFocused();
+  await expect(slider).toHaveCount(0);
+  await page.locator('[data-sheet="sun"]').click();
+  await expect(page.locator('.wx-astronomy')).toContainText('Next full moon');
+  await expect(page.locator('.wx-lunar-disc')).toBeVisible();
+});

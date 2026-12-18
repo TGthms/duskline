@@ -1,5 +1,38 @@
 'use strict';
 (function (global) {
+  const skyKeys = ['skyPreview','interestingSkies','moon','moonrise','moonset','nextFullMoon','goldenHour','savePostcard','illumination'];
+  const sky = {
+    "en": ["Sky preview", "Interesting skies", "Moon", "Moonrise", "Moonset", "Next full moon", "Golden hour", "Save postcard", "Illumination"],
+    "es": ["Vista previa del cielo", "Cielos destacados", "Luna", "Salida de la luna", "Puesta de la luna", "Próxima luna llena", "Hora dorada", "Guardar postal", "Iluminación"],
+    "fr": ["Aperçu du ciel", "Ciels remarquables", "Lune", "Lever de lune", "Coucher de lune", "Prochaine pleine lune", "Heure dorée", "Enregistrer la carte", "Éclairement"],
+    "de": ["Himmelsvorschau", "Besondere Himmel", "Mond", "Mondaufgang", "Monduntergang", "Nächster Vollmond", "Goldene Stunde", "Postkarte speichern", "Beleuchtung"],
+    "it": ["Anteprima del cielo", "Cieli suggestivi", "Luna", "Sorgere della Luna", "Tramonto della Luna", "Prossima luna piena", "Ora d’oro", "Salva cartolina", "Illuminazione"],
+    "pt-BR": ["Prévia do céu", "Céus em destaque", "Lua", "Nascer da Lua", "Pôr da Lua", "Próxima lua cheia", "Hora dourada", "Salvar cartão-postal", "Iluminação"],
+    "pt-PT": ["Pré-visualização do céu", "Céus em destaque", "Lua", "Nascer da Lua", "Pôr da Lua", "Próxima lua cheia", "Hora dourada", "Guardar postal", "Iluminação"],
+    "nl": ["Hemelvoorbeeld", "Bijzondere luchten", "Maan", "Maansopkomst", "Maansondergang", "Volgende volle maan", "Gouden uur", "Ansichtkaart opslaan", "Verlichting"],
+    "da": ["Forhåndsvis himlen", "Særlige himle", "Måne", "Måneopgang", "Månenedgang", "Næste fuldmåne", "Den gyldne time", "Gem postkort", "Belysning"],
+    "sv": ["Förhandsvisa himlen", "Vackra himlar", "Måne", "Månuppgång", "Månnedgång", "Nästa fullmåne", "Gyllene timmen", "Spara vykort", "Belysning"],
+    "nb": ["Forhåndsvis himmelen", "Spennende himler", "Måne", "Måneoppgang", "Månenedgang", "Neste fullmåne", "Den gylne timen", "Lagre postkort", "Belysning"],
+    "fi": ["Taivaan esikatselu", "Näyttävät taivaat", "Kuu", "Kuunnousu", "Kuunlasku", "Seuraava täysikuu", "Kultainen tunti", "Tallenna postikortti", "Valaistu osuus"],
+    "pl": ["Podgląd nieba", "Ciekawe niebo", "Księżyc", "Wschód Księżyca", "Zachód Księżyca", "Następna pełnia", "Złota godzina", "Zapisz pocztówkę", "Oświetlenie"],
+    "cs": ["Náhled oblohy", "Zajímavá obloha", "Měsíc", "Východ Měsíce", "Západ Měsíce", "Příští úplněk", "Zlatá hodina", "Uložit pohlednici", "Osvětlení"],
+    "hu": ["Égbolt előnézete", "Különleges égboltok", "Hold", "Holdkelte", "Holdnyugta", "Következő telihold", "Aranyóra", "Képeslap mentése", "Megvilágítottság"],
+    "ro": ["Previzualizarea cerului", "Cer spectaculos", "Lună", "Răsăritul Lunii", "Apusul Lunii", "Următoarea lună plină", "Ora de aur", "Salvează cartea poștală", "Iluminare"],
+    "el": ["Προεπισκόπηση ουρανού", "Εντυπωσιακοί ουρανοί", "Σελήνη", "Ανατολή Σελήνης", "Δύση Σελήνης", "Επόμενη πανσέληνος", "Χρυσή ώρα", "Αποθήκευση καρτ ποστάλ", "Φωτισμός"],
+    "tr": ["Gökyüzü önizlemesi", "İlginç gökyüzleri", "Ay", "Ay doğuşu", "Ay batışı", "Sonraki dolunay", "Altın saat", "Kartpostalı kaydet", "Aydınlanma"],
+    "ru": ["Предпросмотр неба", "Необычное небо", "Луна", "Восход Луны", "Заход Луны", "Следующее полнолуние", "Золотой час", "Сохранить открытку", "Освещённость"],
+    "uk": ["Перегляд неба", "Незвичайне небо", "Місяць", "Схід Місяця", "Захід Місяця", "Наступна повня", "Золота година", "Зберегти листівку", "Освітленість"],
+    "ar": ["معاينة السماء", "سماء مميزة", "القمر", "شروق القمر", "غروب القمر", "البدر القادم", "الساعة الذهبية", "حفظ البطاقة البريدية", "الإضاءة"],
+    "he": ["תצוגה מקדימה של השמיים", "שמיים מיוחדים", "ירח", "זריחת הירח", "שקיעת הירח", "הירח המלא הבא", "שעת הזהב", "שמירת גלויה", "תאורה"],
+    "hi": ["आकाश का पूर्वावलोकन", "मनमोहक आकाश", "चंद्रमा", "चंद्रोदय", "चंद्रास्त", "अगली पूर्णिमा", "सुनहरा समय", "पोस्टकार्ड सहेजें", "प्रकाशित भाग"],
+    "th": ["ดูตัวอย่างท้องฟ้า", "ท้องฟ้าที่น่าสนใจ", "ดวงจันทร์", "ดวงจันทร์ขึ้น", "ดวงจันทร์ตก", "พระจันทร์เต็มดวงครั้งถัดไป", "ช่วงแสงสีทอง", "บันทึกโปสการ์ด", "ส่วนสว่าง"],
+    "vi": ["Xem trước bầu trời", "Bầu trời ấn tượng", "Mặt Trăng", "Trăng mọc", "Trăng lặn", "Trăng tròn tiếp theo", "Giờ vàng", "Lưu bưu thiếp", "Độ chiếu sáng"],
+    "id": ["Pratinjau langit", "Langit menarik", "Bulan", "Bulan terbit", "Bulan terbenam", "Purnama berikutnya", "Jam keemasan", "Simpan kartu pos", "Pencahayaan"],
+    "ja": ["空のプレビュー", "注目の空", "月", "月の出", "月の入り", "次の満月", "ゴールデンアワー", "ポストカードを保存", "輝面率"],
+    "ko": ["하늘 미리보기", "특별한 하늘", "달", "월출", "월몰", "다음 보름달", "골든 아워", "엽서 저장", "조명 비율"],
+    "zh": ["天空预览", "精彩天空", "月亮", "月出", "月落", "下次满月", "黄金时刻", "保存明信片", "照明比例"],
+    "zh-TW": ["天空預覽", "精彩天空", "月亮", "月出", "月落", "下次滿月", "黃金時刻", "儲存明信片", "照明比例"],
+  };
   const keys = ['later','mapGestureTouch','mapGestureDesktop','appUpdates','checkUpdates','checkingUpdates','upToDate','checkUpdateFailed'];
   const copy = {
     en:['Later','Touch and hold the map to view or save a place.','Right-click a place, or press Enter on the map, for place actions.','App updates','Check for updates','Checking for updates…','duskline is up to date','Could not check for updates. Try again.'],
@@ -40,6 +73,7 @@
   for (const [code,values] of Object.entries(copy)) {
     const dict = (global.I18N || (global.I18N={}))[code] || (global.I18N[code]={});
     keys.forEach((key,index)=>{ dict['weather.'+key]=values[index]; });
+    skyKeys.forEach((key,index) => { dict['weather.' + key] = sky[code][index]; });
     dict['weather.alertsUnavailable']=alertErrors[code];
   }
 })(window);

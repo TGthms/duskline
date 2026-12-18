@@ -2247,7 +2247,17 @@
     const uv = Math.max(Number.isFinite(uvMax) ? uvMax : 0, Number.isFinite(uvNow) ? uvNow : 0);
     const uvText = greetingIsDaylight(daily, tz, parts, uvNow) && uv >= 3
       ? sheetContextText('uv', pack, tz) : '';
-    if (precipScore >= 62 && precip) return precip;
+    if (precipScore >= 62 && precip) {
+      const now = Date.now();
+      const window = W.planning.rainWindow(hourly, time => stampToMs(time, tz), now, pack.source !== 'nws');
+      if (window && window.start < now + 8 * 3600000 && window.peak >= 50) {
+        const clock = new Intl.DateTimeFormat(localeTag(), {hour:'numeric', minute:'2-digit', timeZone:tz});
+        const from = window.start === now ? t('weather.now', 'Now') : clock.format(window.start);
+        return t('weather.chanceOfPrecipitation', 'Chance of precipitation') + ' ' + Math.round(window.peak)
+          + '% · ' + from + ' – ' + clock.format(window.end);
+      }
+      return precip;
+    }
     if (poorAir && aqiText) return aqiText;
     if (gustText) return gustText;
     if (wind >= 14 && windText) return windText;
@@ -3107,6 +3117,37 @@
     try { detailBack.focus({ preventScroll: true }); } catch (e) {}
   }
 
+  function renderCitySky(pack, cur, at = Date.now()) {
+    const c = pack.city;
+    const zone = cityTimeZone(pack, c);
+    const daily = pack.weather.daily || {};
+    const future = cur !== pack.weather.current;
+    const hour = future ? wallHour(cur.time, zone) : localHourForPack(pack);
+    const seed = Math.abs(Math.round((c.lat || 0) * 100) + Math.round((c.lon || 0) * 10));
+    const solarDay = future ? (daily.time || []).indexOf(chartsApi.localDateKey(at, zone)) : dailyTodayIndex(daily, zone);
+    const skyOpts = {
+      at, hour, seed, night: isNightForPack(pack, future ? cur.time : undefined),
+      sunrise: stampToMs(daily.sunrise?.[solarDay], zone),
+      sunset: stampToMs(daily.sunset?.[solarDay], zone),
+      timeZone: zone,
+      lat: c.lat, lon: c.lon,
+      cloud: cur.cloud_cover, low: cur.cloud_cover_low, mid: cur.cloud_cover_mid, high: cur.cloud_cover_high,
+      temperature: cur.temperature_2m, dewPoint: cur.dew_point_2m, gust: cur.wind_gusts_10m,
+      usAqi: future ? undefined : pack.air?.current?.us_aqi,
+      precipMm: cur.precipitation,
+      windDeg: cur.wind_direction_10m,
+      windMs: cur.wind_speed_10m,
+      humidity: cur.relative_humidity_2m,
+      visibility: cur.visibility
+    };
+    // Gradient on shell; ornaments/rain only on sky layer (avoid double rain)
+    applySky(detailEl, cur.weather_code, cur.time, Object.assign({}, skyOpts, { noOrnaments: true }));
+    if (detailSky) {
+      applySky(detailSky, cur.weather_code, cur.time, skyOpts);
+    }
+    return skyOpts;
+  }
+
   function openDetail(pack) {
     if (!detailEl || !pack || !pack.weather) return;
     if (navigationApi) navigationApi.detail(pack.city);
@@ -3132,44 +3173,10 @@
     const cur = pack.weather.current;
     const daily = pack.weather.daily || {};
     const hourly = pack.weather.hourly || {};
-    {
-      const hour = localHourForPack(pack);
-      const seed = Math.abs(Math.round((c.lat || 0) * 100) + Math.round((c.lon || 0) * 10));
-      const zone = cityTimeZone(pack, c);
-      const solarDay = dailyTodayIndex(daily, zone);
-      const skyOpts = {
-        hour, seed, isRow: false, night: isNightForPack(pack),
-        sunrise: stampToMs(daily.sunrise?.[solarDay], zone),
-        sunset: stampToMs(daily.sunset?.[solarDay], zone),
-        timeZone: cityTimeZone(pack, c),
-        lat: c.lat, lon: c.lon,
-        cloud: cur.cloud_cover, low: cur.cloud_cover_low, mid: cur.cloud_cover_mid, high: cur.cloud_cover_high,
-        temperature: cur.temperature_2m, dewPoint: cur.dew_point_2m, gust: cur.wind_gusts_10m,
-        usAqi: pack.air?.current?.us_aqi,
-        precipMm: cur.precipitation,
-        windDeg: cur.wind_direction_10m,
-        windMs: cur.wind_speed_10m,
-        humidity: cur.relative_humidity_2m,
-        visibility: cur.visibility,
-        uv: uvNowValue(pack, daily, dailyTodayIndex(daily, cityTimeZone(pack, c)), hourly, cityTimeZone(pack, c))
-      };
-      // Gradient on shell; ornaments/rain only on sky layer (avoid double rain)
-      applySky(detailEl, cur.weather_code, cur.time, Object.assign({}, skyOpts, { noOrnaments: true }));
-      if (detailSky) {
-        applySky(detailSky, cur.weather_code, cur.time, skyOpts);
-        // Mirror mode class on shell so any host-scoped CSS still matches
-        Array.from(detailEl.classList).forEach(function (cls) {
-          if (cls.indexOf('wx-sky--') === 0) detailEl.classList.remove(cls);
-        });
-        detailSky.classList.forEach(function (cls) {
-          if (cls.indexOf('wx-sky--') === 0) detailEl.classList.add(cls);
-        });
-        const base = detailSky.querySelector('.wx-layer-base');
-        if (base) {
-          base.style.background = 'linear-gradient(165deg, var(--wx-sky-1), var(--wx-sky-2))';
-        }
-      }
-    }
+    const previousPreview = sameOpenCity && detailHero.querySelector('.wx-preview');
+    const previewAt = previousPreview ? previousPreview.dataset.at : undefined;
+    const restorePreviewFocus = previousPreview && previousPreview.contains(document.activeElement);
+    const currentSky = renderCitySky(pack, cur);
     // Ensure back control is always interactive
     if (detailBack) {
       detailBack.hidden = false;
@@ -3367,7 +3374,9 @@
         : `<div class="weather-hourly-loading" role="status" aria-live="polite"><span class="loader" aria-hidden="true"></span><span>${escapeHtml(t('weather.loadingForecast', 'Loading forecast…'))}</span></div>`;
     }
     const hourlyTitle = t('weather.hourly', 'Hourly Forecast');
-    mods.push(`<div class="weather-mod weather-mod-wide weather-mod-hourly" data-sheet="conditions"><button type="button" class="weather-mod-label weather-hourly-open" aria-label="${escapeHtml(hourlyTitle)}">${modLabelIcon('conditions')}<span>${escapeHtml(hourlyTitle)}</span></button>${hourlyHtml}</div>`);
+    const preview = !pack.stored && start < times.length
+      ? `<button type="button" class="wx-preview-open" aria-expanded="false">${escapeHtml(t('weather.skyPreview'))}</button>` : '';
+    mods.push(`<div class="weather-mod weather-mod-wide weather-mod-hourly" data-sheet="conditions"><div class="wx-hour-heading"><button type="button" class="weather-mod-label weather-hourly-open" aria-label="${escapeHtml(hourlyTitle)}">${modLabelIcon('conditions')}<span>${escapeHtml(hourlyTitle)}</span></button>${preview}</div>${hourlyHtml}</div>`);
 
     const dailyOpts = {
       currentTemp: cur && cur.temperature_2m != null ? cur.temperature_2m : null,
@@ -3416,6 +3425,13 @@
     const focused = sameOpenCity && detailMods.contains(document.activeElement) ? document.activeElement : null;
     const focusKey = focused && ['hourAt', 'dayDate', 'sheet'].find(key => focused.dataset[key]);
     detailMods.innerHTML = mods.join('');
+    const previewButton = detailMods.querySelector('.wx-preview-open');
+    if (previewButton) {
+      W.explore.bind({button:previewButton, previewAt, restorePreviewFocus, hero:detailHero, sky:detailSky, scroll:detailScroll,
+        pack, currentSky, start, t, fmtTemp, condLabel, condIcon, escapeHtml, displayCityName,
+        renderCitySky, stampToMs, locale:localeTag(), unit:useF() ? 'F' : 'C', notify});
+      if (focused?.matches('.wx-preview-open')) previewButton.focus({preventScroll:true});
+    }
     const newStrip = detailMods.querySelector('.weather-hourly');
     if (newStrip) {newStrip.scrollLeft=stripScroll;chartsApi.bindHourlyList(newStrip);}
     if (focusKey) {
@@ -3854,6 +3870,7 @@
       const sr = dailyFieldAt(daily, 'sunrise', sunIdx);
       const ss = dailyFieldAt(daily, 'sunset', sunIdx);
       body += chartsApi.buildSunDaySheet(sr, ss, chartTz, daily.sunrise?.[sunIdx + 1], pack.city.lat);
+      body += W.explore.astronomyCard(pack.city, chartTz, localeTag(), t, escapeHtml);
     } else if (kind === 'vis') {
       body += `<div class="wx-sheet-hero">
         <div class="weather-chart-readout">${escapeHtml(fmtVis(cur.visibility))}</div>
@@ -3878,6 +3895,7 @@
     }
 
     sheetBody.innerHTML = body;
+    if (kind === 'sun') skyApi.paintMoon(sheetBody, Date.now(), W.atmosphere.astronomy(Date.now(), pack.city.lat, pack.city.lon));
     setSheetTitle(sheetTitleHtml);
     chartsApi.bindCharts(sheetBody);
     sheetBody.querySelectorAll('[data-hourly-date]').forEach(function (button,index) {
@@ -5340,6 +5358,7 @@
       sheetPtr = { x: e.clientX, y: e.clientY };
     });
     detailMods.addEventListener('click', function (e) {
+      if (e.target.closest('.wx-preview-open')) return;
       const day = e.target && e.target.closest ? e.target.closest('[data-day-date]') : null;
       if (day && detailMods.contains(day) && openCity) {
         e.preventDefault();
@@ -5648,6 +5667,11 @@
     }
     if (isSheetOpen()) {
       closeSheet();
+      e.preventDefault();
+      return;
+    }
+    if (isDetailVisible() && detailHero.querySelector('.wx-preview-close')) {
+      detailHero.querySelector('.wx-preview-close').click();
       e.preventDefault();
       return;
     }

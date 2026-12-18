@@ -157,7 +157,7 @@ html[data-motion-effective="off"] .weather-route-progress::after { animation: no
 .weather-home[data-weather-palette] {
   position: relative;
   isolation: isolate;
-  background: linear-gradient(#0b234530, #06142b42), linear-gradient(160deg, var(--wx-sky-1), var(--wx-sky-2) 56%, #102440);
+  background: linear-gradient(#0b234530, #06142b42), linear-gradient(160deg, var(--wx-sky-1,#263c58), var(--wx-sky-2,#10243b) 56%, #102440);
 }
 .weather-home[data-weather-palette]::before,
 .weather-list .weather-row[data-weather-palette]::before {
@@ -380,3 +380,73 @@ body.duskline .weather-push-enroll .weather-push-subscribe:hover { background:#c
 body.duskline .weather-push-enroll .weather-push-subscribe:focus-visible { color:#10283e; outline:2px solid #b7dcf7; outline-offset:3px; }
 body.duskline.weather-sky-light .weather-push-enroll .weather-push-subscribe:hover { background:#1e5b8d; color:#fff; border-color:#1e5b8d; }
 body.duskline.weather-sky-light .weather-push-enroll .weather-push-subscribe:focus-visible { color:#fff; outline-color:#174c77; }
+
+/* Sky exploration stays inside the city so the hourly chart remains accessible. */
+.wx-hour-heading, .wx-preview-tools, .wx-astronomy dl > div {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.wx-hour-heading { margin-block: -8px 2px; }
+.wx-hour-heading .weather-hourly-open { margin: 0; width: auto; min-height: 44px; }
+.wx-preview-open, .wx-preview button {
+  border: 0;
+  border-radius: 12px;
+  background: transparent;
+  min-height: 44px;
+  padding: 6px 8px;
+  color: inherit;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  overflow-wrap: anywhere;
+}
+.wx-preview-open { color: var(--wx-mod-ink); }
+.wx-preview button:disabled { opacity: .55; cursor: default; }
+.wx-preview :is(button,input):focus-visible, .wx-preview-open:focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: 1px;
+}
+.wx-preview button:enabled:hover, .wx-preview-open:hover { background: #91bdeb30; }
+.wx-preview { min-width: 0; }
+.wx-preview-panel {
+  margin: 18px auto 0;
+  width: min(100%, 520px);
+  box-sizing: border-box;
+  padding: 2px 12px 4px;
+  color: white;
+  background: linear-gradient(125deg,#132a46db,#101e37e8);
+  border: 1px solid #ffffff38;
+  border-radius: 20px;
+  text-align: start;
+  font-size: 14px;
+  text-shadow: none;
+}
+.wx-preview-panel strong { padding-inline-start: 8px; }
+.wx-preview-panel output { display: block; text-align: center; font-variant-numeric: tabular-nums; }
+.wx-preview-panel input { width: 100%; height: 44px; accent-color: #a5dcff; margin: 0; cursor: pointer; }
+.wx-preview-events { display: flex; overflow-x: auto; gap: 8px; scrollbar-width: thin; }
+.wx-preview-events button { flex-shrink: 0; background: #ffffff14; }
+.wx-astronomy { padding: 18px 0; }
+.wx-astronomy dl > div:last-child { padding-block: 6px; line-height: 1.5; }
+.wx-astronomy h4 { margin: 0 0 12px; font-size: 18px; }
+.wx-astronomy dl { margin: 0; }
+.wx-astronomy dl > div { min-height: 42px; border-bottom: 1px solid #8796ad47; }
+.wx-preview-open[aria-expanded="true"] { visibility: hidden; }
+.weather-hourly-item[data-preview-hour] { background: #89bce536; box-shadow: inset 0 0 0 1px currentColor; }
+.wx-astronomy dd { white-space: pre-line; margin: 0; font-weight: 600; text-align: end; font-variant-numeric: tabular-nums; }
+.wx-lunar-disc {
+  width: 72px;
+  height: 72px;
+  border-radius: 50%;
+  background: radial-gradient(#34405e,#14233c);
+  float: inline-end;
+  margin-inline-start: 16px;
+}
+@media (orientation:landscape) and (max-height:500px) {
+  body.duskline .weather-detail-hero:has(.wx-preview) { display: block; }
+  .wx-preview { display: grid; grid-template-columns: minmax(120px,1fr) minmax(0,2fr); align-items: center; }
+  .wx-preview-panel { grid-column: 2; grid-row: 1 / span 2; margin-top: 0; }
+}

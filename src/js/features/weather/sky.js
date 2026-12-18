@@ -338,7 +338,7 @@
     // Shade a small sphere once per hour. A stable relief field keeps the
     // same markings as the terminator moves across the face.
     function paintMoon(el, now, bodies) {
-      const canvas = el.querySelector('.wx-moon canvas');
+      const canvas = el.querySelector('.wx-moon canvas, .wx-lunar-disc');
       const hour = String(Math.floor(now / 3600000));
       if (!canvas || canvas.dataset.hour === hour) return;
       const ctx = canvas.getContext('2d');
@@ -875,6 +875,7 @@
     }
 
     return {
+      paintMoon,
       celestialPos: celestialPos,
       skyFor: skyFor,
       precipIntensity: precipIntensity,

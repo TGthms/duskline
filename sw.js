@@ -1,4 +1,4 @@
-const CACHE = 'duskline-shell-v137';
+const CACHE = 'duskline-shell-v138';
 const SHELL = [
   './index.html',
   './privacy.html',
@@ -65,6 +65,7 @@ const SHELL = [
   './assets/vendor/suncalc/LICENSE.txt',
   './src/js/features/weather/atmosphere.js',
   './src/js/features/weather/sky.js',
+  './src/js/features/weather/explore.js',
   './src/js/features/weather/charts.js',
   './src/js/features/weather/forecast-sheet.js',
   './src/js/features/weather/map.js',
@@ -93,7 +94,7 @@ function navigationResponse(response) {
     status: response.status, statusText: response.statusText, headers: response.headers
   });
 }
-const LOCALES = 'duskline-locales-v90';
+const LOCALES = 'duskline-locales-v91';
 const LOCALE_LIMIT = 8; // Four recently used languages, weather + legal packs.
 function isLocale(url) {
   return /\/src\/js\/data\/(?:weather-packs|legal\/packs)\/[a-zA-Z-]+\.json$/.test(url.pathname);

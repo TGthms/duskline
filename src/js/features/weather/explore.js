@@ -1,0 +1,253 @@
+'use strict';
+(function (global) {
+  const W = global.DusklineWeather;
+  if (!W || !W.active) return;
+  const hour = 3600000;
+
+  // UTC days can straddle different local dates, including on DST weekends.
+  function astronomyCard(city, zone, locale, t, esc) {
+    const now = Date.now();
+    const moon = W.atmosphere.astronomy(now, city.lat, city.lon);
+    if (!moon) return '';
+    const start = global.DusklineWxMath.startOfLocalDayUtcMs(now, zone);
+    const end = global.DusklineWxMath.startOfLocalDayUtcMs(start + 36 * hour, zone);
+    const solar = global.SunCalc.getTimes(new Date((start + end) / 2), city.lat, city.lon);
+    const clock = new Intl.DateTimeFormat(locale, {timeZone:zone, hour:'numeric', minute:'2-digit'});
+    const lunar = {};
+    for (let day = Math.floor(start / (24 * hour)) * 24 * hour; day < end; day += 24 * hour) {
+      const events = global.SunCalc.getMoonTimes(new Date(day), city.lat, city.lon, true);
+      for (const key of ['rise', 'set']) {
+        if (events[key] >= start && events[key] < end) lunar[key] = clock.format(events[key]);
+      }
+    }
+    // Search the next phase crossing, then narrow its time to the local date.
+    let low = now;
+    let high = now + 24 * hour;
+    while (high < now + 33 * 24 * hour) {
+      const next = global.SunCalc.getMoonIllumination(new Date(high)).phase;
+      if (global.SunCalc.getMoonIllumination(new Date(low)).phase < .5 && next >= .5) break;
+      low = high;
+      high += 24 * hour;
+    }
+    while (high - low > 60000) {
+      const mid = (low + high) / 2;
+      const phase = global.SunCalc.getMoonIllumination(new Date(mid)).phase;
+      if (phase < .5) low = mid;
+      else high = mid;
+    }
+    const full = new Intl.DateTimeFormat(locale, {timeZone:zone, month:'short', day:'numeric'}).format(high);
+    const row = (key, value) => `<div><dt>${esc(t('weather.' + key))}</dt><dd>${esc(value || '—')}</dd></div>`;
+    const ranges = [[solar.sunrise, solar.goldenHourEnd], [solar.goldenHour, solar.sunset]]
+      .filter(([a,b]) => a >= start && b < end && b > a)
+      .map(([a,b]) => clock.format(a) + ' – ' + clock.format(b));
+    const percent = new Intl.NumberFormat(locale,{style:'percent'}).format(moon.fraction);
+    return `<section class="wx-astronomy"><h4>${esc(t('weather.moon'))}</h4>
+      <canvas class="wx-lunar-disc" width="160" height="160" aria-hidden="true"></canvas>
+      <dl>${row('illumination', percent)}${row('moonrise', lunar.rise)}${row('moonset', lunar.set)}
+      ${row('nextFullMoon', full)}${ranges.length ? row('goldenHour', ranges.join('\n')) : ''}</dl></section>`;
+  }
+
+  function bind(deps) {
+    const {button, hero, sky, scroll, pack, currentSky, start, t, fmtTemp, condLabel, condIcon,
+      escapeHtml:esc, displayCityName, renderCitySky, stampToMs, locale, notify} = deps;
+    const {hourly, current} = pack.weather;
+    const zone = currentSky.timeZone;
+    const formatter = new Intl.DateTimeFormat(locale, {timeZone:zone, weekday:'short', hour:'numeric', minute:'2-digit', timeZoneName:'short'});
+    const original = Array.from(hero.children);
+    const title = hero.querySelector('h2');
+    const frames = [{reading:current, at:currentSky.at, label:t('weather.now','Now')}];
+    for (let i = start; i < hourly.time.length && frames.length < 25; i++) {
+      const time = hourly.time[i];
+      const at = stampToMs(time, zone);
+      if (!Number.isFinite(at) || at <= frames.at(-1).at) continue;
+      if (i >= start + 24 || at > currentSky.at + 24 * hour) break;
+      if (hourly.weather_code?.[i] == null || hourly.temperature_2m?.[i] == null) continue;
+      const reading = {time};
+      for (const key of ['temperature_2m','weather_code','wind_speed_10m','wind_direction_10m','wind_gusts_10m',
+        'cloud_cover','visibility','dew_point_2m','relative_humidity_2m','precipitation']) {
+        reading[key] = hourly[key]?.[i];
+      }
+      frames.push({reading, at, label:formatter.format(at)});
+    }
+    if (frames.length < 2) {
+      button.remove();
+      return;
+    }
+
+    function close() {
+      hero.replaceChildren(...original);
+      renderCitySky(pack, current);
+      button.closest('.weather-mod').querySelector('[data-preview-hour]')?.removeAttribute('data-preview-hour');
+      button.setAttribute('aria-expanded','false');
+      button.focus({preventScroll:true});
+    }
+    function open(restoreAt) {
+      button.setAttribute('aria-expanded','true');
+      const panel = document.createElement('section');
+      panel.className = 'wx-preview';
+      panel.innerHTML = `<div class="weather-detail-temp"></div><div class="weather-detail-cond"></div>
+        <div class="wx-preview-panel">
+          <div class="wx-preview-tools"><strong>${esc(t('weather.skyPreview'))}</strong>
+          <button type="button" class="wx-preview-close">${esc(t('weather.close','Close'))}</button></div>
+          <output></output>
+          <input type="range" min="0" max="${frames.length - 1}" step="1" value="0" aria-label="${esc(t('weather.skyPreview'))}">
+          <div class="wx-preview-events"></div>
+          <div class="wx-preview-tools"><button type="button" data-current>${esc(t('weather.now','Now'))}</button>
+          <button type="button" data-postcard>${esc(t('weather.savePostcard'))}</button></div>
+        </div>`;
+      hero.replaceChildren(title, panel);
+      const slider = panel.querySelector('input');
+      const strip = button.closest('.weather-mod').querySelector('.weather-hourly');
+      const hours = Array.from(strip.querySelectorAll('[data-hour-at]'));
+      const events = panel.querySelector('.wx-preview-events');
+      const save = panel.querySelector('[data-postcard]');
+      let options;
+      function select(index) {
+        const {reading, at, label} = frames[index];
+        options = renderCitySky(pack, reading, at);
+        slider.value = String(index);
+        panel.dataset.at = index ? String(at) : 'now';
+        const chosen = index ? hours.find(item => Number(item.dataset.hourAt) === at) : hours[0];
+        for (const item of hours) item.toggleAttribute('data-preview-hour', item === chosen);
+        const temperature = fmtTemp(reading.temperature_2m);
+        const condition = condLabel(reading.weather_code);
+        slider.setAttribute('aria-valuetext', [label, condition, temperature].join(', '));
+        panel.querySelector('output').textContent = index ? label : formatter.format(at);
+        panel.querySelector('.weather-detail-temp').textContent = temperature;
+        panel.querySelector('.weather-detail-cond').innerHTML = condIcon(reading.weather_code, options.night) + ' ' + esc(condition);
+        panel.querySelector('[data-current]').disabled = index === 0;
+      }
+      for (let i = 1; i < frames.length && events.childElementCount < 3; i++) {
+        const {reading, label} = frames[i];
+        if (reading.weather_code === frames[i-1].reading.weather_code) continue;
+        const change = document.createElement('button');
+        change.type = 'button';
+        change.textContent = label + ' · ' + condLabel(reading.weather_code);
+        change.addEventListener('click', () => select(i));
+        events.append(change);
+      }
+      slider.addEventListener('input', () => select(Number(slider.value)));
+      panel.querySelector('[data-current]').addEventListener('click', () => { select(0); slider.focus(); });
+      panel.querySelector('.wx-preview-close').addEventListener('click', close);
+      save.addEventListener('click', async () => {
+        save.disabled = true;
+        const {reading, at} = frames[Number(slider.value)];
+        try {
+          const date = new Intl.DateTimeFormat(locale, {timeZone:zone, month:'short', day:'numeric',
+            hour:'numeric', minute:'2-digit', timeZoneName:'short'}).format(at);
+          await postcard(sky, options, displayCityName(pack.city), fmtTemp(reading.temperature_2m) + deps.unit,
+            condLabel(reading.weather_code), date, pack.source);
+        } catch (error) {
+          notify(t('weather.unavailable', 'Unavailable'), 'error');
+        } finally {
+          save.disabled = false;
+        }
+      });
+      select(Math.max(0, frames.findIndex(item => String(item.at) === restoreAt)));
+      if (!restoreAt) scroll.scrollTop = 0;
+      if (!restoreAt || deps.restorePreviewFocus) slider.focus({preventScroll:true});
+    }
+    if (deps.previewAt) open(deps.previewAt);
+    button.addEventListener('click', () => button.getAttribute('aria-expanded') === 'true' ? close() : open());
+  }
+
+  async function postcard(sky, options, city, temperature, condition, time, source) {
+    const canvas = document.createElement('canvas');
+    canvas.width = 1080;
+    canvas.height = 1350;
+    const ctx = canvas.getContext('2d');
+    const gradient = ctx.createLinearGradient(0,0,0,1350);
+    const clear = sky.matches('.wx-sky--day,.wx-sky--night,.wx-sky--cloud');
+    const warm = Number(sky.style.getPropertyValue('--wx-warmth'));
+    const snow = sky.classList.contains('wx-sky--snow');
+    const rain = sky.matches('.wx-sky--rain,.wx-sky--storm');
+    const colors = warm > .2 ? ['#243468','#bb737e','#482f54']
+      : options.night ? ['#0b1029','#283453','#253957']
+      : clear ? ['#124a88','#3587bf','#143d63'] : ['#455873','#8296aa','#283b54'];
+    colors.forEach((color,i) => gradient.addColorStop(i / 2, color));
+    ctx.fillStyle = gradient;
+    ctx.fillRect(0,0,1080,1350);
+    if (clear && options.night) {
+      const stars = sky.querySelector('.wx-stars canvas');
+      ctx.globalAlpha = Number(sky.style.getPropertyValue('--wx-stars'));
+      ctx.drawImage(stars, -320, 0, 1720, 880);
+      ctx.globalAlpha = 1;
+      if (sky.hasAttribute('data-moon')) {
+        ctx.save();
+        ctx.translate(827, 241);
+        ctx.rotate(parseFloat(sky.style.getPropertyValue('--wx-moon-angle')) * Math.PI / 180);
+        ctx.shadowColor = '#bddcff';
+        ctx.shadowBlur = 32;
+        ctx.drawImage(sky.querySelector('.wx-moon canvas'), -66,-66,132,132);
+        ctx.restore();
+      }
+    } else if (clear) {
+      const x = parseFloat(sky.style.getPropertyValue('--wx-sun-left')) * 10.8;
+      const glow = ctx.createRadialGradient(x, 190, 0, x, 190, 510);
+      glow.addColorStop(0, '#fffef7');
+      glow.addColorStop(.08, '#fff7db');
+      glow.addColorStop(.22, '#ffe8c575');
+      glow.addColorStop(1, '#ffefcb00');
+      ctx.fillStyle = glow;
+      ctx.fillRect(0,0,1080,780);
+    }
+    const fog = sky.classList.contains('wx-sky--fog');
+    const texture = fog ? 'mist' : !clear ? 'storm' : sky.dataset.cover === 'cloudy' ? 'clouds' : 'cirrus';
+    const image = new Image();
+    image.src = 'assets/sky-' + texture + '.webp';
+    await image.decode();
+    ctx.globalAlpha = clear ? (options.night ? .12 : .36) : .54;
+    const width = 820 * image.width / image.height;
+    ctx.drawImage(image, (1080-width)/2, 0, width, 820);
+    ctx.globalAlpha = 1;
+    if (snow || rain) {
+      const wind = options.windDeg * Math.PI / 180;
+      const slant = Number.isFinite(wind) ? -Math.sin(wind) * .2 : 0;
+      ctx.fillStyle = '#f0f8ff';
+      ctx.strokeStyle = '#f0f8ff';
+      for (let i = 0; i < 460; i++) {
+        const x = Math.random() * canvas.width;
+        const y = Math.random() * canvas.height;
+        const size = 1 + Math.random() * 3;
+        ctx.globalAlpha = .12 * size;
+        ctx.beginPath();
+        if (snow) {
+          ctx.arc(x, y, size, 0, Math.PI * 2);
+          ctx.fill();
+        } else {
+          ctx.lineWidth = size * .5;
+          ctx.moveTo(x, y);
+          ctx.lineTo(x + size * 8 * slant, y + size * 8);
+          ctx.stroke();
+        }
+      }
+      ctx.globalAlpha = 1;
+    }
+    const shade = ctx.createLinearGradient(0,230,0,1000);
+    shade.addColorStop(0, '#08152b00');
+    shade.addColorStop(1, '#08152b88');
+    ctx.fillStyle = shade;
+    ctx.fillRect(0,0,1080,1350);
+    ctx.fillStyle = '#fff';
+    ctx.textAlign = 'center';
+    ctx.direction = document.documentElement.dir === 'rtl' ? 'rtl' : 'ltr';
+    function text(value, y, font) {
+      ctx.font = font + ' "Public Sans", sans-serif';
+      ctx.fillText(value, 540, y, 960);
+    }
+    text(city, 526, '600 72px');
+    text(temperature, 765, '300 228px');
+    text(condition, 866, '500 51px');
+    text(time, 944, '400 37px');
+    text('duskline', 1208, '600 44px');
+    text(source === 'nws' ? 'NWS' : source === 'nws+om' ? 'NWS · Open-Meteo' : 'Open-Meteo', 1264, '400 26px');
+    const blob = await new Promise(resolve => canvas.toBlob(resolve, 'image/png'));
+    if (!blob) throw new Error('Canvas export failed');
+    const link = document.createElement('a');
+    link.href = URL.createObjectURL(blob);
+    link.download = 'duskline-' + city + '.png';
+    link.click();
+    setTimeout(() => URL.revokeObjectURL(link.href), 30000);
+  }
+  W.explore = {bind, astronomyCard};
+})(window);
