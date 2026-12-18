@@ -188,7 +188,7 @@
     canvas.width = 1080;
     canvas.height = 1350;
     const ctx = canvas.getContext('2d');
-    const gradient = ctx.createLinearGradient(0,0,0,1350);
+    const gradient = ctx.createLinearGradient(0, 0, canvas.width * .32, canvas.height);
     // Motion preferences simplify the on-screen scene. Exports always use the reported weather.
     const mode = skyApi.skyModeFromCode(code ?? 3, options.hour, false, options.night);
     const clear = ['day','night','cloud'].includes(mode);
@@ -196,17 +196,19 @@
     const rain = mode === 'rain' || mode === 'storm';
     const light = W.atmosphere.lighting(code ?? 3, options.night, options);
     const warm = clear ? light.warmth : 0;
-    const colors = warm > .2 ? ['#243468','#bb737e','#482f54']
-      : options.night ? ['#0b1029','#283453','#253957']
-      : clear ? ['#124a88','#3587bf','#143d63'] : ['#455873','#8296aa','#283b54'];
-    colors.forEach((color,i) => gradient.addColorStop(i / 2, color));
+    const colors = warm > .2 ? ['#253d73', '#ab6075']
+      : options.night ? ['#0b1029', '#304566']
+      : clear ? ['#114b89', '#307bb0'] : ['#405573', '#62768d'];
+    gradient.addColorStop(0, colors[0]);
+    gradient.addColorStop(1, colors[1]);
     ctx.fillStyle = gradient;
     ctx.fillRect(0,0,1080,1350);
     if (clear && options.night) {
       skyApi.starField(sky, options.seed);
       const stars = sky.querySelector('.wx-stars canvas');
       ctx.globalAlpha = light.stars;
-      ctx.drawImage(stars, -320, 0, 1720, 880);
+      const crop = stars.height * canvas.width / canvas.height;
+      ctx.drawImage(stars, (stars.width - crop) / 2, 0, crop, stars.height, 0, 0, canvas.width, canvas.height);
       ctx.globalAlpha = 1;
       if (light.moonVisible) {
         skyApi.paintMoon(sky, options.at, light.bodies);
@@ -232,22 +234,21 @@
     const texture = fog ? 'mist' : !clear ? 'storm' : code === 2 ? 'clouds' : 'cirrus';
     const image = new Image();
     image.src = 'assets/sky-' + texture + '.webp';
-    await image.decode();
-    // Feather the cloud base so opaque textures don't leave a seam across the reading.
-    const ceiling = document.createElement('canvas');
-    ceiling.width = canvas.width;
-    ceiling.height = 820;
-    const layer = ceiling.getContext('2d');
-    const width = Math.max(ceiling.width, ceiling.height * image.width / image.height);
-    layer.drawImage(image, (ceiling.width-width)/2, 0, width, width * image.height / image.width);
-    const fade = layer.createLinearGradient(0, 250, 0, ceiling.height);
-    fade.addColorStop(0, '#000');
-    fade.addColorStop(1, '#0000');
-    layer.globalCompositeOperation = 'destination-in';
-    layer.fillStyle = fade;
-    layer.fillRect(0, 0, ceiling.width, ceiling.height);
-    ctx.globalAlpha = clear ? (options.night ? .12 : .36) : .54;
-    ctx.drawImage(ceiling, 0, 0);
+    const icon = new Image();
+    icon.src = 'assets/duskline-icon-192.png';
+    const [, logo] = await Promise.all([image.decode(), icon.decode().then(() => icon, () => null)]);
+    // Cover the entire card with one uninterrupted sky, including behind the credit.
+    const scale = Math.max(canvas.width / image.width, canvas.height / image.height);
+    const width = image.width * scale;
+    if (fog) {
+      const visibility = Number.isFinite(options.visibility) ? Math.max(0, options.visibility) : 700;
+      ctx.globalAlpha = .09 + Math.min(1, visibility / 1400) * .14;
+    } else if (clear) {
+      ctx.globalAlpha = options.night ? .12 : .32;
+    } else {
+      ctx.globalAlpha = .36;
+    }
+    ctx.drawImage(image, (canvas.width - width) / 2, 0, width, image.height * scale);
     ctx.globalAlpha = 1;
     if (snow || rain) {
       const wind = options.windDeg * Math.PI / 180;
@@ -278,11 +279,9 @@
       }
       ctx.globalAlpha = 1;
     }
-    const shade = ctx.createLinearGradient(0,230,0,1000);
-    shade.addColorStop(0, '#08152b00');
-    shade.addColorStop(1, '#08152b88');
-    ctx.fillStyle = shade;
-    ctx.fillRect(0,0,1080,1350);
+    ctx.shadowColor = 'rgba(5, 21, 46, .48)';
+    ctx.shadowBlur = 10;
+    ctx.shadowOffsetY = 2;
     ctx.fillStyle = '#fff';
     ctx.textAlign = 'center';
     ctx.direction = document.documentElement.dir === 'rtl' ? 'rtl' : 'ltr';
@@ -294,8 +293,25 @@
     text(temperature, 765, '300 228px');
     text(condition, 866, '500 51px');
     text(time, 944, '400 37px');
-    text('duskline', 1208, '600 44px');
-    text(source === 'nws' ? 'NWS' : source === 'nws+om' ? 'NWS · Open-Meteo' : 'Open-Meteo', 1264, '400 26px');
+    ctx.save();
+    ctx.direction = 'ltr';
+    ctx.font = '600 44px "Public Sans", sans-serif';
+    const logoSpace = logo ? 70 : 0;
+    if (logo) {
+      const left = (canvas.width - ctx.measureText('duskline').width - logoSpace) / 2;
+      ctx.save();
+      ctx.beginPath();
+      ctx.roundRect(left, 1164, 54, 54, 15);
+      ctx.clip();
+      ctx.drawImage(logo, left, 1164, 54, 54);
+      ctx.strokeStyle = '#ffffff77';
+      ctx.lineWidth = 2;
+      ctx.stroke();
+      ctx.restore();
+    }
+    ctx.fillText('duskline', (canvas.width + logoSpace) / 2, 1207);
+    ctx.restore();
+    text(source === 'nws' ? 'NWS' : source === 'nws+om' ? 'NWS · Open-Meteo' : 'Open-Meteo', 1264, '500 30px');
     const blob = await new Promise(resolve => canvas.toBlob(resolve, 'image/png'));
     if (!blob) throw new Error('Canvas export failed');
     const link = document.createElement('a');
