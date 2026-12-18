@@ -5407,11 +5407,17 @@
     if (city.country) params.set('country', city.country);
     url.search = params.toString();
     if (typeof navigator.share === 'function') {
+      if (detailEl.classList.contains('wx-sharing')) return;
+      detailEl.classList.add('wx-sharing');
+      skyApi?.pauseStormFx(detailFx);
       try {
         await navigator.share({ title: 'duskline · ' + displayCityName(city), url: url.href });
         return;
       } catch (e) {
         if (e && e.name === 'AbortError') return;
+      } finally {
+        detailEl.classList.remove('wx-sharing');
+        if (isPageActive() && isDetailVisible()) skyApi?.resumeStormFx(detailFx);
       }
     }
     if (await copyShareLink(url.href)) notify(t('weather.linkCopied', 'Link copied'));

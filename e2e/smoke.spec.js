@@ -951,6 +951,20 @@ test('city sky retains its scene on scroll and suspends motion while a chart cov
   await page.locator('#weatherSheetClose').click();
   await expect(rain).toHaveCSS('animation-play-state','running');
   await expect.poll(() => fx.evaluate(el => !!el._wxBolt)).toBe(true);
+  await page.evaluate(() => {
+    Object.defineProperty(navigator, 'share', {
+      configurable: true,
+      value: () => new Promise((resolve, reject) => {
+        window.cancelShare = () => reject(new DOMException('Cancelled', 'AbortError'));
+      })
+    });
+  });
+  await page.locator('#weatherDetailShare').click();
+  await expect(rain).toHaveCSS('animation-play-state', 'paused');
+  expect(await fx.evaluate(el => !!el._wxBolt)).toBe(false);
+  await page.evaluate(() => window.cancelShare());
+  await expect(rain).toHaveCSS('animation-play-state', 'running');
+  await expect.poll(() => fx.evaluate(el => !!el._wxBolt)).toBe(true);
 });
 
 test('precipitation survives a refresh, changes depth and releases inactive layers', async ({ page }) => {
@@ -984,14 +998,15 @@ test('precipitation survives a refresh, changes depth and releases inactive laye
     const west = new DOMMatrix(getComputedStyle(plane).transform).c;
     paint(75, 90);
     const snow = await visibleLayers('.wx-snow');
+    const fades = document.querySelectorAll('.wx-precip-veil').length;
     const east = new DOMMatrix(getComputedStyle(fx.querySelector('.wx-snow')).transform).c;
     const clearedRain = !fx.querySelector('.wx-rain, .wx-lightning') && !fx._wxBolt;
     paint(0);
     return { drizzle, rain, continued, snow, windReversed: west > 0 && east < 0,
-      clearedRain, clearedSnow: !fx.querySelector('.wx-precip') };
+      fades, clearedRain, clearedSnow: !document.querySelector('.wx-precip, .wx-precip-veil') };
   });
   expect(result).toEqual({ drizzle: 2, rain: 3, continued: true, snow: 2,
-    windReversed: true, clearedRain: true, clearedSnow: true });
+    windReversed: true, fades: 1, clearedRain: true, clearedSnow: true });
 });
 
 test('sun tile is compact on a normal card and rich when wide', async ({ page }) => {

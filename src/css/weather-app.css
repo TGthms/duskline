@@ -2296,6 +2296,16 @@ body.wx-page-canvas-light .weather-attribution {
   position: absolute;
   inset: 0;
 }
+/* Match the sky's 4px bleed. Only the band over the particles needs paint. */
+.weather-detail-sky.wx-precip-veil {
+  z-index:1 !important;
+  transform:none;
+  clip-path:inset(79px 0 max(0px, 100% - 384px));
+  mask-image:linear-gradient(transparent 79px,rgba(0,0,0,.45) 184px,#000 374px);
+}
+html[data-motion-effective="full"] .weather-detail-fx[data-static-fade] { mask-image:none; }
+html:not([data-motion-effective="full"]) .wx-precip-veil,
+.weather-detail:not(.open) .wx-precip-veil,
 .weather-detail:not(.open) .weather-detail-fx,
 .weather-detail:not(.open) .wx-ornaments,
 .weather-detail:not(.open) .weather-detail-sky .wx-layer-a,
@@ -4546,6 +4556,6 @@ html:not([data-motion-effective="off"]) body.page-tools:has(.weather-root) .weat
 
 /* Preserve the visible sky and animation phase when the forecast covers the hero. */
 .weather-detail.wx-below-hero :is(.wx-cloud,.wx-rain,.wx-snow,.wx-meteor,.wx-fog,.wx-stars i),
-#weatherDetail.wx-page-hidden :is(.wx-ornament,.wx-stars i),
+#weatherDetail:is(.wx-page-hidden,.wx-sharing) :is(.wx-ornament,.wx-stars i),
 html.wx-sheet-open #weatherDetail :is(.wx-ornament,.wx-stars i) { animation-play-state:paused !important; }
 .weather-detail.wx-below-hero .weather-detail-bar { background:rgba(10,26,48,.96) !important; }

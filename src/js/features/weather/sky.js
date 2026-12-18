@@ -150,11 +150,11 @@
 
     function armStormFx(host) {
       stopStormFx(host);
-      if (!host || document.hidden || host.closest('.wx-below-hero, .wx-sheet-open, .weather-map-open') || !motionFull()) return;
+      if (!host || document.hidden || host.closest('.wx-below-hero, .wx-sharing, .wx-sheet-open, .weather-map-open') || !motionFull()) return;
       if (!host.classList.contains('wx-sky--storm')) return;
       const fire = function () {
         if (!host.classList.contains('wx-sky--storm')) return;
-        if (document.hidden || host.closest('.wx-below-hero, .wx-sheet-open, .weather-map-open')) return;
+        if (document.hidden || host.closest('.wx-below-hero, .wx-sharing, .wx-sheet-open, .weather-map-open')) return;
         const wrap = host.querySelector('.wx-lightning');
         if (!wrap) return;
         let svg = wrap.querySelector('.wx-lightning-bolt');
@@ -757,6 +757,24 @@
       }
     }
 
+    // Blend the stationary sky back over the falling particles. This is the
+    // inverse of masking the moving group, so the fade can be cached between
+    // frames. Only precipitation scenes have a stationary cloud ceiling.
+    function syncPrecipVeil(sky, fx) {
+      const previous = fx.nextElementSibling;
+      if (previous?.classList.contains('wx-precip-veil')) previous.remove();
+      const active = !!fx.firstElementChild && motionFull();
+      fx.toggleAttribute('data-static-fade', active);
+      if (!active) return;
+      const veil = sky.cloneNode(false);
+      veil.removeAttribute('id');
+      veil.classList.add('wx-precip-veil');
+      for (const layer of sky.querySelectorAll('.wx-layer-base, .wx-layer-a, .wx-cloud, .wx-snow-haze')) {
+        veil.appendChild(layer.cloneNode(false));
+      }
+      fx.after(veil);
+    }
+
     function precipHostFor(skyHost) {
       const fx = document.getElementById('weatherDetailFx');
       if (fx && skyHost && skyHost.id === 'weatherDetailSky') return fx;
@@ -799,6 +817,7 @@
       }
       if (fx) {
         fx.innerHTML = '';
+        syncPrecipVeil(host, fx);
         clearSkyModeClasses(fx);
       }
     }
@@ -833,6 +852,7 @@
         clearSkyModeClasses(fx);
         fx.classList.add('wx-sky--' + mode);
         fx.dataset.wxIntensity = host.dataset.wxIntensity || '';
+        syncPrecipVeil(host, fx);
       }
       if (mode === 'storm' && motionFull() && !opts.staticFx) armStormFx(stormHost);
       else {
