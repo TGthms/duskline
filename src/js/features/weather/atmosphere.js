@@ -21,6 +21,39 @@
     };
   }
 
+  function goldenHours(startMs, endMs, lat, lon) {
+    const sun = global.SunCalc;
+    if (!sun || ![startMs, endMs, lat, lon].every(Number.isFinite) || endMs <= startMs ||
+        Math.abs(lat) > 90 || Math.abs(lon) > 180) return [];
+
+    const day = 86400000;
+    const midpoint = startMs + (endMs - startMs) / 2;
+    const boundaries = new Set([startMs, endMs]);
+    // A civil day can include events from more than one solar day.
+    for (const offset of [-day, 0, day]) {
+      const times = sun.getTimes(new Date(midpoint + offset), lat, lon);
+      for (const key of ['sunrise', 'goldenHourEnd', 'goldenHour', 'sunset']) {
+        const at = +times[key];
+        if (at > startMs && at < endMs) boundaries.add(at);
+      }
+    }
+
+    const sorted = [...boundaries].sort((a, b) => a - b);
+    const ranges = [];
+    for (let i = 1; i < sorted.length; i++) {
+      const start = sorted[i - 1];
+      const end = sorted[i];
+      // Altitude also identifies polar intervals when there is no sunrise or sunset.
+      const elevation = sun.getPosition(new Date(start + (end - start) / 2), lat, lon).altitude * degrees;
+      if (elevation >= -0.833 && elevation <= 6) {
+        const previous = ranges.at(-1);
+        if (previous?.[1] === start) previous[1] = end;
+        else ranges.push([start, end]);
+      }
+    }
+    return ranges;
+  }
+
   function lighting(code, night, opts) {
     const at = opts.at ?? Date.now();
     const bodies = astronomy(at, opts.lat, opts.lon);
@@ -52,5 +85,29 @@
       horizon: night ? (progress < .5 ? 8 : 92) : x
     };
   }
-  W.atmosphere = {astronomy, lighting};
+  async function loadAurora() {
+    try {
+      const response = await global.fetch('/api/aurora', {signal:AbortSignal.timeout(6500)});
+      return response.status === 200 ? await response.json() : null;
+    } catch {
+      return null;
+    }
+  }
+
+  let forecast;
+  let expires = 0;
+  async function aurora(lat, lon) {
+    const now = Date.now();
+    if (!forecast || now >= expires) {
+      expires = now + 300000;
+      forecast = loadAurora();
+    }
+    const data = await forecast;
+    if (!Array.isArray(data?.active) || !Number.isFinite(data.forecast) ||
+        data.forecast < now - 900000 || data.forecast > now + 7200000) return false;
+    const longitude = (Math.round(lon) + 360) % 360;
+    return data.active.includes(longitude * 181 + Math.round(lat) + 90);
+  }
+
+  W.atmosphere = {astronomy, goldenHours, lighting, aurora};
 })(window);

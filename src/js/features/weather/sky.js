@@ -384,6 +384,33 @@
       canvas.dataset.hour = hour;
     }
 
+    // A single low-resolution exposure, cached for the lifetime of this sky.
+    function paintAurora(el) {
+      const layer = el.querySelector('.wx-optics');
+      if (layer.firstChild) return;
+      const canvas = document.createElement('canvas');
+      canvas.width = 960;
+      canvas.height = 320;
+      const ctx = canvas.getContext('2d');
+      if (!ctx) return;
+      for (let x = 0; x < canvas.width; x++) {
+        const t = x / canvas.width;
+        const fold = Math.sin(11 * t + Math.sin(16 * t)) + .25 * Math.cos(t * 30);
+        const base = 155 + 44 * fold + t * 44;
+        const height = 115 + 38 * Math.cos(23 * t) + 18 * Math.random();
+        const light = ctx.createLinearGradient(0, base - height, 0, base + 28);
+        light.addColorStop(0, '#834be000');
+        light.addColorStop(.36, '#ae73ed42');
+        light.addColorStop(.63, '#54c5d079');
+        light.addColorStop(.78, '#62f5baac');
+        light.addColorStop(1, '#67d7b000');
+        ctx.globalAlpha = (.35 + .35 * Math.random()) * (.7 + .28 * Math.sin(41 * t + fold));
+        ctx.fillStyle = light;
+        ctx.fillRect(x, base - height, 1, height + 28);
+      }
+      layer.appendChild(canvas);
+    }
+
     function detailLight(el, code, night, opts) {
       const light = W.atmosphere.lighting(code, night, opts);
       const {bodies, x, y, horizon, warmth, haze, cloud, stars, moonVisible} = light;
@@ -405,6 +432,23 @@
       set('ceiling', Math.round(((opts.low ?? 40) - (opts.mid ?? 40)) * .42) + 'px');
       el.dataset.light = night ? 'night' : 'day';
       el.dataset.cover = code === 0 ? 'clear' : code === 1 ? 'thin' : 'cloudy';
+      const arc = !night && [61,80,81].includes(code) && bodies?.elevation > 2 && bodies.elevation < 27
+        && opts.cloud > 10 && opts.cloud < 58 && opts.visibility > 7500 && opts.precipMm > 0;
+      el.toggleAttribute('data-rainbow', arc);
+      el.toggleAttribute('data-halo', moonVisible && bodies?.fraction > .72 && code === 1 &&
+        opts.high >= 24 && Number.isFinite(opts.low) && opts.low < 12 && haze < .18);
+      const eligible = opts.live && motionLevel() !== 'off' && night && code <= 1 &&
+        Math.abs(opts.lat) >= 50 && bodies?.elevation < -12 && haze < .19 && cloud < .24;
+      const owner = eligible ? {} : null;
+      el._auroraOwner = owner;
+      el.removeAttribute('data-aurora');
+      if (eligible) {
+        W.atmosphere.aurora(opts.lat, opts.lon).then(active => {
+          if (el._auroraOwner !== owner || !active) return;
+          paintAurora(el);
+          el.setAttribute('data-aurora', '');
+        });
+      }
       const meteor = night && code === 0 && light.twilight === 0 && haze < .24 && motionFull();
       if (meteor && !el.hasAttribute('data-meteor')) {
         set('meteor-delay', randRange(22, 165).toFixed(1) + 's');
@@ -644,6 +688,7 @@
         box.className = 'wx-ornaments';
         box.setAttribute('aria-hidden', 'true');
         box.innerHTML = `
+          <div class="wx-ornament wx-optics"></div>
           <div class="wx-ornament wx-sun"></div>
           <div class="wx-ornament wx-moon"><canvas width="160" height="160"></canvas></div>
           <div class="wx-ornament wx-stars"><canvas width="1720" height="880"></canvas><i></i><i></i><i></i><i></i></div>
@@ -782,7 +827,7 @@
       const veil = sky.cloneNode(false);
       veil.removeAttribute('id');
       veil.classList.add('wx-precip-veil');
-      for (const layer of sky.querySelectorAll('.wx-layer-base, .wx-layer-a, .wx-layer-b, .wx-cloud, .wx-snow-haze')) {
+      for (const layer of sky.querySelectorAll('.wx-layer-base, .wx-layer-a, .wx-layer-b, .wx-optics, .wx-cloud, .wx-snow-haze')) {
         veil.appendChild(layer.cloneNode(false));
       }
       fx.after(veil);
@@ -876,6 +921,7 @@
 
     return {
       paintMoon,
+      starField,
       celestialPos: celestialPos,
       skyFor: skyFor,
       precipIntensity: precipIntensity,

@@ -3126,6 +3126,7 @@
     const seed = Math.abs(Math.round((c.lat || 0) * 100) + Math.round((c.lon || 0) * 10));
     const solarDay = future ? (daily.time || []).indexOf(chartsApi.localDateKey(at, zone)) : dailyTodayIndex(daily, zone);
     const skyOpts = {
+      live: !future && !pack.stored,
       at, hour, seed, night: isNightForPack(pack, future ? cur.time : undefined),
       sunrise: stampToMs(daily.sunrise?.[solarDay], zone),
       sunset: stampToMs(daily.sunset?.[solarDay], zone),
@@ -3175,7 +3176,8 @@
     const hourly = pack.weather.hourly || {};
     const previousPreview = sameOpenCity && detailHero.querySelector('.wx-preview');
     const previewAt = previousPreview ? previousPreview.dataset.at : undefined;
-    const restorePreviewFocus = previousPreview && previousPreview.contains(document.activeElement);
+    const restorePreviewFocus = previousPreview && previousPreview.contains(document.activeElement)
+      ? document.activeElement.dataset.previewControl : null;
     const currentSky = renderCitySky(pack, cur);
     // Ensure back control is always interactive
     if (detailBack) {
@@ -3428,9 +3430,11 @@
     const previewButton = detailMods.querySelector('.wx-preview-open');
     if (previewButton) {
       W.explore.bind({button:previewButton, previewAt, restorePreviewFocus, hero:detailHero, sky:detailSky, scroll:detailScroll,
-        pack, currentSky, start, t, fmtTemp, condLabel, condIcon, escapeHtml, displayCityName,
-        renderCitySky, stampToMs, locale:localeTag(), unit:useF() ? 'F' : 'C', notify});
+        pack, currentSky, skyApi, t, fmtTemp, condLabel, condIcon, escapeHtml, displayCityName,
+        renderCitySky, locale:localeTag(), unit:useF() ? 'F' : 'C', notify});
       if (focused?.matches('.wx-preview-open')) previewButton.focus({preventScroll:true});
+    } else if (restorePreviewFocus || focused?.matches('.wx-preview-open')) {
+      (detailMods.querySelector('.weather-hourly-open') || detailBack).focus({preventScroll:true});
     }
     const newStrip = detailMods.querySelector('.weather-hourly');
     if (newStrip) {newStrip.scrollLeft=stripScroll;chartsApi.bindHourlyList(newStrip);}

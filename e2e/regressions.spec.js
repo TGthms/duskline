@@ -2675,6 +2675,14 @@ test('sky preview follows forecast hours, exports the selected city and restores
   await expect(slider).toHaveAttribute('aria-valuetext', /Heavy snow/i);
   await expect(page.locator('#weatherDetailSky')).toHaveClass(/wx-sky--snow/);
   await expect(hero.locator('.weather-detail-temp')).not.toHaveText(observed);
+  const save = hero.locator('[data-postcard]');
+  await expect(async () => {
+    await save.focus();
+    await expect(save).toBeFocused({timeout:500});
+  }).toPass({timeout:5000});
+  await page.evaluate(() => window.refreshWeatherUi({force:true}));
+  await expect(save).toBeFocused();
+  await expect(slider).toHaveAttribute('aria-valuetext', /Heavy snow/i);
   const [download] = await Promise.all([page.waitForEvent('download'), hero.locator('[data-postcard]').click()]);
   expect(download.suggestedFilename()).toMatch(/^duskline-Paris\.png$/);
   await hero.locator('[data-current]').click();

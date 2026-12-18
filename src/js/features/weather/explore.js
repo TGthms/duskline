@@ -11,7 +11,6 @@
     if (!moon) return '';
     const start = global.DusklineWxMath.startOfLocalDayUtcMs(now, zone);
     const end = global.DusklineWxMath.startOfLocalDayUtcMs(start + 36 * hour, zone);
-    const solar = global.SunCalc.getTimes(new Date((start + end) / 2), city.lat, city.lon);
     const clock = new Intl.DateTimeFormat(locale, {timeZone:zone, hour:'numeric', minute:'2-digit'});
     const lunar = {};
     for (let day = Math.floor(start / (24 * hour)) * 24 * hour; day < end; day += 24 * hour) {
@@ -37,8 +36,7 @@
     }
     const full = new Intl.DateTimeFormat(locale, {timeZone:zone, month:'short', day:'numeric'}).format(high);
     const row = (key, value) => `<div><dt>${esc(t('weather.' + key))}</dt><dd>${esc(value || '—')}</dd></div>`;
-    const ranges = [[solar.sunrise, solar.goldenHourEnd], [solar.goldenHour, solar.sunset]]
-      .filter(([a,b]) => a >= start && b < end && b > a)
+    const ranges = W.atmosphere.goldenHours(start, end, city.lat, city.lon)
       .map(([a,b]) => clock.format(a) + ' – ' + clock.format(b));
     const percent = new Intl.NumberFormat(locale,{style:'percent'}).format(moon.fraction);
     return `<section class="wx-astronomy"><h4>${esc(t('weather.moon'))}</h4>
@@ -48,28 +46,31 @@
   }
 
   function bind(deps) {
-    const {button, hero, sky, scroll, pack, currentSky, start, t, fmtTemp, condLabel, condIcon,
-      escapeHtml:esc, displayCityName, renderCitySky, stampToMs, locale, notify} = deps;
+    const {button, hero, sky, scroll, pack, currentSky, skyApi, t, fmtTemp, condLabel, condIcon,
+      escapeHtml:esc, displayCityName, renderCitySky, locale, notify} = deps;
     const {hourly, current} = pack.weather;
     const zone = currentSky.timeZone;
-    const formatter = new Intl.DateTimeFormat(locale, {timeZone:zone, weekday:'short', hour:'numeric', minute:'2-digit', timeZoneName:'short'});
     const original = Array.from(hero.children);
     const title = hero.querySelector('h2');
     const frames = [{reading:current, at:currentSky.at, label:t('weather.now','Now')}];
-    for (let i = start; i < hourly.time.length && frames.length < 25; i++) {
+    // Reuse the strip's city-time conversions. Only an open preview needs formatted dates.
+    const hours = Array.from(button.closest('.weather-mod').querySelectorAll('[data-hour-at]'));
+    for (const item of hours) {
+      const i = Number(item.dataset.hourIndex);
       const time = hourly.time[i];
-      const at = stampToMs(time, zone);
+      const at = Number(item.dataset.hourAt);
       if (!Number.isFinite(at) || at <= frames.at(-1).at) continue;
-      if (i >= start + 24 || at > currentSky.at + 24 * hour) break;
+      if (at > currentSky.at + 24 * hour) break;
       if (hourly.weather_code?.[i] == null || hourly.temperature_2m?.[i] == null) continue;
       const reading = {time};
       for (const key of ['temperature_2m','weather_code','wind_speed_10m','wind_direction_10m','wind_gusts_10m',
         'cloud_cover','visibility','dew_point_2m','relative_humidity_2m','precipitation']) {
         reading[key] = hourly[key]?.[i];
       }
-      frames.push({reading, at, label:formatter.format(at)});
+      frames.push({reading, at});
     }
     if (frames.length < 2) {
+      if (deps.restorePreviewFocus) button.closest('.weather-mod').querySelector('.weather-hourly-open').focus({preventScroll:true});
       button.remove();
       return;
     }
@@ -82,23 +83,23 @@
       button.focus({preventScroll:true});
     }
     function open(restoreAt) {
+      const formatter = new Intl.DateTimeFormat(locale, {timeZone:zone, weekday:'short', hour:'numeric', minute:'2-digit', timeZoneName:'short'});
+      for (const frame of frames.slice(1)) frame.label = formatter.format(frame.at);
       button.setAttribute('aria-expanded','true');
       const panel = document.createElement('section');
       panel.className = 'wx-preview';
       panel.innerHTML = `<div class="weather-detail-temp"></div><div class="weather-detail-cond"></div>
         <div class="wx-preview-panel">
           <div class="wx-preview-tools"><strong>${esc(t('weather.skyPreview'))}</strong>
-          <button type="button" class="wx-preview-close">${esc(t('weather.close','Close'))}</button></div>
+          <button type="button" class="wx-preview-close" data-preview-control="close">${esc(t('weather.close','Close'))}</button></div>
           <output></output>
-          <input type="range" min="0" max="${frames.length - 1}" step="1" value="0" aria-label="${esc(t('weather.skyPreview'))}">
+          <input type="range" data-preview-control="slider" min="0" max="${frames.length - 1}" step="1" value="0" aria-label="${esc(t('weather.skyPreview'))}">
           <div class="wx-preview-events"></div>
-          <div class="wx-preview-tools"><button type="button" data-current>${esc(t('weather.now','Now'))}</button>
-          <button type="button" data-postcard>${esc(t('weather.savePostcard'))}</button></div>
+          <div class="wx-preview-tools"><button type="button" data-preview-control="now" data-current>${esc(t('weather.now','Now'))}</button>
+          <button type="button" data-preview-control="save" data-postcard>${esc(t('weather.savePostcard'))}</button></div>
         </div>`;
       hero.replaceChildren(title, panel);
       const slider = panel.querySelector('input');
-      const strip = button.closest('.weather-mod').querySelector('.weather-hourly');
-      const hours = Array.from(strip.querySelectorAll('[data-hour-at]'));
       const events = panel.querySelector('.wx-preview-events');
       const save = panel.querySelector('[data-postcard]');
       let options;
@@ -122,6 +123,7 @@
         if (reading.weather_code === frames[i-1].reading.weather_code) continue;
         const change = document.createElement('button');
         change.type = 'button';
+        change.dataset.previewControl = String(frames[i].at);
         change.textContent = label + ' · ' + condLabel(reading.weather_code);
         change.addEventListener('click', () => select(i));
         events.append(change);
@@ -135,7 +137,7 @@
         try {
           const date = new Intl.DateTimeFormat(locale, {timeZone:zone, month:'short', day:'numeric',
             hour:'numeric', minute:'2-digit', timeZoneName:'short'}).format(at);
-          await postcard(sky, options, displayCityName(pack.city), fmtTemp(reading.temperature_2m) + deps.unit,
+          await postcard(sky, skyApi, options, reading.weather_code, displayCityName(pack.city), fmtTemp(reading.temperature_2m) + deps.unit,
             condLabel(reading.weather_code), date, pack.source);
         } catch (error) {
           notify(t('weather.unavailable', 'Unavailable'), 'error');
@@ -145,22 +147,29 @@
       });
       select(Math.max(0, frames.findIndex(item => String(item.at) === restoreAt)));
       if (!restoreAt) scroll.scrollTop = 0;
-      if (!restoreAt || deps.restorePreviewFocus) slider.focus({preventScroll:true});
+      if (!restoreAt || deps.restorePreviewFocus) {
+        const prior = Array.from(panel.querySelectorAll('[data-preview-control]')).find(control =>
+          control.dataset.previewControl === deps.restorePreviewFocus && !control.disabled);
+        (prior || slider).focus({preventScroll:true});
+      }
     }
     if (deps.previewAt) open(deps.previewAt);
     button.addEventListener('click', () => button.getAttribute('aria-expanded') === 'true' ? close() : open());
   }
 
-  async function postcard(sky, options, city, temperature, condition, time, source) {
+  async function postcard(sky, skyApi, options, code, city, temperature, condition, time, source) {
     const canvas = document.createElement('canvas');
     canvas.width = 1080;
     canvas.height = 1350;
     const ctx = canvas.getContext('2d');
     const gradient = ctx.createLinearGradient(0,0,0,1350);
-    const clear = sky.matches('.wx-sky--day,.wx-sky--night,.wx-sky--cloud');
-    const warm = Number(sky.style.getPropertyValue('--wx-warmth'));
-    const snow = sky.classList.contains('wx-sky--snow');
-    const rain = sky.matches('.wx-sky--rain,.wx-sky--storm');
+    // Motion preferences simplify the on-screen scene. Exports always use the reported weather.
+    const mode = skyApi.skyModeFromCode(code ?? 3, options.hour, false, options.night);
+    const clear = ['day','night','cloud'].includes(mode);
+    const snow = mode === 'snow';
+    const rain = mode === 'rain' || mode === 'storm';
+    const light = W.atmosphere.lighting(code ?? 3, options.night, options);
+    const warm = clear ? light.warmth : 0;
     const colors = warm > .2 ? ['#243468','#bb737e','#482f54']
       : options.night ? ['#0b1029','#283453','#253957']
       : clear ? ['#124a88','#3587bf','#143d63'] : ['#455873','#8296aa','#283b54'];
@@ -168,21 +177,23 @@
     ctx.fillStyle = gradient;
     ctx.fillRect(0,0,1080,1350);
     if (clear && options.night) {
+      skyApi.starField(sky, options.seed);
       const stars = sky.querySelector('.wx-stars canvas');
-      ctx.globalAlpha = Number(sky.style.getPropertyValue('--wx-stars'));
+      ctx.globalAlpha = light.stars;
       ctx.drawImage(stars, -320, 0, 1720, 880);
       ctx.globalAlpha = 1;
-      if (sky.hasAttribute('data-moon')) {
+      if (light.moonVisible) {
+        skyApi.paintMoon(sky, options.at, light.bodies);
         ctx.save();
-        ctx.translate(827, 241);
-        ctx.rotate(parseFloat(sky.style.getPropertyValue('--wx-moon-angle')) * Math.PI / 180);
+        ctx.translate(light.x * 10.8, 241);
+        ctx.rotate((light.bodies?.rotation ?? 24) * Math.PI / 180);
         ctx.shadowColor = '#bddcff';
         ctx.shadowBlur = 32;
         ctx.drawImage(sky.querySelector('.wx-moon canvas'), -66,-66,132,132);
         ctx.restore();
       }
     } else if (clear) {
-      const x = parseFloat(sky.style.getPropertyValue('--wx-sun-left')) * 10.8;
+      const x = light.x * 10.8;
       const glow = ctx.createRadialGradient(x, 190, 0, x, 190, 510);
       glow.addColorStop(0, '#fffef7');
       glow.addColorStop(.08, '#fff7db');
@@ -191,14 +202,26 @@
       ctx.fillStyle = glow;
       ctx.fillRect(0,0,1080,780);
     }
-    const fog = sky.classList.contains('wx-sky--fog');
-    const texture = fog ? 'mist' : !clear ? 'storm' : sky.dataset.cover === 'cloudy' ? 'clouds' : 'cirrus';
+    const fog = mode === 'fog';
+    const texture = fog ? 'mist' : !clear ? 'storm' : code === 2 ? 'clouds' : 'cirrus';
     const image = new Image();
     image.src = 'assets/sky-' + texture + '.webp';
     await image.decode();
+    // Feather the cloud base so opaque textures don't leave a seam across the reading.
+    const ceiling = document.createElement('canvas');
+    ceiling.width = canvas.width;
+    ceiling.height = 820;
+    const layer = ceiling.getContext('2d');
+    const width = Math.max(ceiling.width, ceiling.height * image.width / image.height);
+    layer.drawImage(image, (ceiling.width-width)/2, 0, width, width * image.height / image.width);
+    const fade = layer.createLinearGradient(0, 250, 0, ceiling.height);
+    fade.addColorStop(0, '#000');
+    fade.addColorStop(1, '#0000');
+    layer.globalCompositeOperation = 'destination-in';
+    layer.fillStyle = fade;
+    layer.fillRect(0, 0, ceiling.width, ceiling.height);
     ctx.globalAlpha = clear ? (options.night ? .12 : .36) : .54;
-    const width = 820 * image.width / image.height;
-    ctx.drawImage(image, (1080-width)/2, 0, width, 820);
+    ctx.drawImage(ceiling, 0, 0);
     ctx.globalAlpha = 1;
     if (snow || rain) {
       const wind = options.windDeg * Math.PI / 180;
@@ -209,10 +232,16 @@
         const x = Math.random() * canvas.width;
         const y = Math.random() * canvas.height;
         const size = 1 + Math.random() * 3;
-        ctx.globalAlpha = .12 * size;
+        const behindText = Math.abs(x - 540) < 360 && y > 430 && y < 980;
+        ctx.globalAlpha = (behindText ? .035 : .12) * size;
         ctx.beginPath();
         if (snow) {
-          ctx.arc(x, y, size, 0, Math.PI * 2);
+          const flake = ctx.createRadialGradient(x, y, 0, x, y, size * 1.6);
+          flake.addColorStop(0, '#fff');
+          flake.addColorStop(.5, '#e1efffd9');
+          flake.addColorStop(1, '#e1efff00');
+          ctx.fillStyle = flake;
+          ctx.arc(x, y, size * 1.6, 0, Math.PI * 2);
           ctx.fill();
         } else {
           ctx.lineWidth = size * .5;

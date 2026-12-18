@@ -2653,6 +2653,38 @@ html[data-motion-effective="off"] .weather-list li {
   }
   .weather-detail-sky::after { background:linear-gradient(transparent, #142a454d 158px, transparent 300px); }
 }
+.wx-optics { display:none; }
+[data-halo] .wx-optics {
+  display:block;
+  inset:0;
+  background:radial-gradient(circle at var(--wx-sun-left) var(--wx-sun-top),
+    transparent 86px, #ffe6cb12 93px, #d5eaff20 97px, #e3eeff0d 102px, transparent 117px);
+}
+[data-rainbow] .wx-optics {
+  display:block;
+  inset:0;
+  background:radial-gradient(circle at calc(100% - var(--wx-horizon)) 447px,
+    transparent 272px, #be89fd32 279px, #80baff42 284px, #8adcbc4a 288px,
+    #fff7ac57 292px, #ffb77e50 296px, #ff838239 299px, transparent 305px);
+  mask-image:linear-gradient(#000 125px, transparent 365px);
+}
+.weather-detail-sky[data-rainbow]::after {
+  background:linear-gradient(transparent 50px, #17293842 182px, #10233b84 320px, transparent 545px);
+}
+.wx-optics canvas { display:none; }
+[data-aurora] .wx-optics {
+  display:block;
+  inset:0 0 auto;
+  height:350px;
+  background:radial-gradient(ellipse 74% 54% at 45% 35%, #7666dc30, transparent);
+  mask-image:linear-gradient(90deg,#000 15%,#0006 50%,#000 85%);
+}
+[data-aurora] .wx-optics canvas {
+  display:block;
+  width:100%;
+  height:100%;
+  transform:skewX(-7deg) scaleX(1.15);
+}
 .wx-meteor { display:none; }
 [data-meteor] .wx-meteor {
   display:block;
