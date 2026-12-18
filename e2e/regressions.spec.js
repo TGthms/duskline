@@ -2687,6 +2687,17 @@ test('sky preview follows forecast hours, exports the selected city and restores
   expect(download.suggestedFilename()).toMatch(/^duskline-Paris\.png$/);
   await hero.locator('[data-current]').click();
   await expect(hero.locator('.weather-detail-temp')).toHaveText(observed);
+  const jump = hero.locator('.wx-preview-events button').first();
+  await jump.click();
+  await expect(jump).toHaveAttribute('aria-pressed', 'true');
+  await expect(jump).toHaveCSS('background-color', 'rgb(171, 223, 255)');
+  await slider.press('End');
+  await expect.poll(() => page.locator('[data-preview-hour]').evaluate(item => {
+    const cell = item.getBoundingClientRect();
+    const strip = item.closest('.weather-hourly').getBoundingClientRect();
+    return cell.left >= strip.left - 1 && cell.right <= strip.right + 1;
+  })).toBe(true);
+  await expect(slider).toBeFocused();
   await slider.press('Escape');
   await expect(button).toBeFocused();
   await expect(slider).toHaveCount(0);

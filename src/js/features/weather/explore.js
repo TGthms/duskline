@@ -54,7 +54,8 @@
     const title = hero.querySelector('h2');
     const frames = [{reading:current, at:currentSky.at, label:t('weather.now','Now')}];
     // Reuse the strip's city-time conversions. Only an open preview needs formatted dates.
-    const hours = Array.from(button.closest('.weather-mod').querySelectorAll('[data-hour-at]'));
+    const strip = button.closest('.weather-mod').querySelector('.weather-hourly');
+    const hours = Array.from(strip.querySelectorAll('[data-hour-at]'));
     for (const item of hours) {
       const i = Number(item.dataset.hourIndex);
       const time = hourly.time[i];
@@ -75,7 +76,11 @@
       return;
     }
 
+    let scrollFrame;
+    let previousScroll;
     function close() {
+      cancelAnimationFrame(scrollFrame);
+      strip.scrollLeft = previousScroll;
       hero.replaceChildren(...original);
       renderCitySky(pack, current);
       button.closest('.weather-mod').querySelector('[data-preview-hour]')?.removeAttribute('data-preview-hour');
@@ -83,6 +88,8 @@
       button.focus({preventScroll:true});
     }
     function open(restoreAt) {
+      previousScroll = strip.scrollLeft;
+      const shortTime = new Intl.DateTimeFormat(locale, {timeZone:zone, hour:'numeric'});
       const formatter = new Intl.DateTimeFormat(locale, {timeZone:zone, weekday:'short', hour:'numeric', minute:'2-digit', timeZoneName:'short'});
       for (const frame of frames.slice(1)) frame.label = formatter.format(frame.at);
       button.setAttribute('aria-expanded','true');
@@ -108,8 +115,23 @@
         options = renderCitySky(pack, reading, at);
         slider.value = String(index);
         panel.dataset.at = index ? String(at) : 'now';
-        const chosen = index ? hours.find(item => Number(item.dataset.hourAt) === at) : hours[0];
-        for (const item of hours) item.toggleAttribute('data-preview-hour', item === chosen);
+        const chosen = index ? hours.find(item => Number(item.dataset.hourAt) === at)
+          : hours.find(item => Number(item.dataset.hourAt) <= at);
+        strip.querySelector('[data-preview-hour]')?.removeAttribute('data-preview-hour');
+        chosen?.setAttribute('data-preview-hour', '');
+        for (const event of events.children) {
+          event.setAttribute('aria-pressed', String(event.dataset.previewControl === String(at)));
+        }
+        // Move only the horizontal strip. Scrolling the page would hide the sky and slider.
+        cancelAnimationFrame(scrollFrame);
+        scrollFrame = requestAnimationFrame(() => {
+          if (!panel.isConnected || !chosen) return;
+          const bounds = strip.getBoundingClientRect();
+          const cell = chosen.getBoundingClientRect();
+          if (cell.left < bounds.left || cell.right > bounds.right) {
+            strip.scrollLeft += (cell.left + cell.right - bounds.left - bounds.right) / 2;
+          }
+        });
         const temperature = fmtTemp(reading.temperature_2m);
         const condition = condLabel(reading.weather_code);
         slider.setAttribute('aria-valuetext', [label, condition, temperature].join(', '));
@@ -124,7 +146,11 @@
         const change = document.createElement('button');
         change.type = 'button';
         change.dataset.previewControl = String(frames[i].at);
-        change.textContent = label + ' · ' + condLabel(reading.weather_code);
+        const description = label + ' · ' + condLabel(reading.weather_code);
+        change.setAttribute('aria-label', description);
+        change.title = description;
+        change.innerHTML = condIcon(reading.weather_code, deps.night(pack, reading.time))
+          + '<span>' + esc(shortTime.format(frames[i].at)) + '</span>';
         change.addEventListener('click', () => select(i));
         events.append(change);
       }

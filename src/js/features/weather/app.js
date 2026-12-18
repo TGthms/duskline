@@ -3430,7 +3430,7 @@
     const previewButton = detailMods.querySelector('.wx-preview-open');
     if (previewButton) {
       W.explore.bind({button:previewButton, previewAt, restorePreviewFocus, hero:detailHero, sky:detailSky, scroll:detailScroll,
-        pack, currentSky, skyApi, t, fmtTemp, condLabel, condIcon, escapeHtml, displayCityName,
+        pack, currentSky, skyApi, t, fmtTemp, condLabel, condIcon, escapeHtml, displayCityName, night:isNightForPack,
         renderCitySky, locale:localeTag(), unit:useF() ? 'F' : 'C', notify});
       if (focused?.matches('.wx-preview-open')) previewButton.focus({preventScroll:true});
     } else if (restorePreviewFocus || focused?.matches('.wx-preview-open')) {

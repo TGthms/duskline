@@ -409,7 +409,7 @@ body.duskline.weather-sky-light .weather-push-enroll .weather-push-subscribe:foc
   outline: 2px solid currentColor;
   outline-offset: 1px;
 }
-.wx-preview button:enabled:hover, .wx-preview-open:hover { background: #91bdeb30; }
+.wx-preview button:enabled:hover:not([aria-pressed="true"]), .wx-preview-open:hover { background: #91bdeb30; }
 .wx-preview { min-width: 0; }
 .wx-preview-panel {
   margin: 18px auto 0;
@@ -427,8 +427,21 @@ body.duskline.weather-sky-light .weather-push-enroll .weather-push-subscribe:foc
 .wx-preview-panel strong { padding-inline-start: 8px; }
 .wx-preview-panel output { display: block; text-align: center; font-variant-numeric: tabular-nums; }
 .wx-preview-panel input { width: 100%; height: 44px; accent-color: #a5dcff; margin: 0; cursor: pointer; }
-.wx-preview-events { display: flex; overflow-x: auto; gap: 8px; scrollbar-width: thin; }
-.wx-preview-events button { flex-shrink: 0; background: #ffffff14; }
+.wx-preview-events { display: flex; gap: 6px; }
+.wx-preview-events button {
+  flex: 1 1 0;
+  min-width: 0;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  padding-inline: 4px;
+  background: #ffffff14;
+  font-variant-numeric: tabular-nums;
+}
+.wx-preview-events svg { width: 18px; height: 18px; }
+.wx-preview-events button[aria-pressed="true"] { background: #abdfff; color: #10253d; outline-color: white; }
 .wx-astronomy { padding: 18px 0; }
 .wx-astronomy dl > div:last-child { padding-block: 6px; line-height: 1.5; }
 .wx-astronomy h4 { margin: 0 0 12px; font-size: 18px; }
