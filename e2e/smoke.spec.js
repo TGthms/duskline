@@ -460,37 +460,36 @@ test('renders mocked weather and opens detail', async ({ page }) => {
   await expect(page.locator('#weatherDetail')).not.toHaveClass(/open/);
 });
 
-test('U.S. AQI detail follows all six official bands and boundaries', async ({ page }) => {
-  let aqiValue = 0;
-  await page.route(/air-quality-api\.open-meteo\.com/, route => route.fulfill({
-    json: { current: { us_aqi: aqiValue, pm2_5: 8.2, pm10: 12.1, european_aqi: 34 } }
-  }));
-  const cases = [
-    [0, 'Good', '0–50'], [50, 'Good', '0–50'],
-    [51, 'Moderate', '51–100'], [100, 'Moderate', '51–100'],
-    [101, 'Unhealthy for Sensitive Groups', '101–150'], [150, 'Unhealthy for Sensitive Groups', '101–150'],
-    [151, 'Unhealthy', '151–200'], [200, 'Unhealthy', '151–200'],
-    [201, 'Very unhealthy', '201–300'], [300, 'Very unhealthy', '201–300'],
-    [301, 'Hazardous', '301+']
-  ];
-
-  for (const [value, label, range] of cases) {
-    aqiValue = value;
-    await page.goto('/?city=nyc');
-    await expect(page.locator('#weatherDetail')).toHaveClass(/open/);
-    const tile = page.locator('#weatherModules [data-sheet="aqi"]');
-    const glyph = '#duskline-aqi-' + (value <= 50 ? 'low' : value <= 100 ? 'medium' : 'high');
-    await expect(tile.locator('use')).toHaveAttribute('href', glyph);
-    await tile.click();
-    await expect(page.locator('#weatherSheetPanel .wx-sheet-icon use')).toHaveAttribute('href', glyph);
-    const sheet = page.locator('#weatherSheetBody');
-    await expect(sheet).toContainText(label);
-    await expect(sheet).toContainText(range);
-    if (value === 151) {
-      await expect(sheet).toContainText('Some members of the general public may experience health effects; members of sensitive groups may experience more serious health effects.');
+// Each boundary opens a fresh forecast. Keep each band's page loads within its own test budget.
+for (const [label, range, values] of [
+  ['Good', '0–50', [0, 50]],
+  ['Moderate', '51–100', [51, 100]],
+  ['Unhealthy for Sensitive Groups', '101–150', [101, 150]],
+  ['Unhealthy', '151–200', [151, 200]],
+  ['Very unhealthy', '201–300', [201, 300]],
+  ['Hazardous', '301+', [301]]
+]) {
+  test(`U.S. AQI detail follows the ${label} boundaries (${range})`, async ({ page }) => {
+    for (const value of values) {
+      await page.route(/air-quality-api\.open-meteo\.com/, route => route.fulfill({
+        json: { current: { us_aqi: value, pm2_5: 8.2, pm10: 12.1, european_aqi: 34 } }
+      }));
+      await page.goto('/?city=nyc');
+      await expect(page.locator('#weatherDetail')).toHaveClass(/open/);
+      const tile = page.locator('#weatherModules [data-sheet="aqi"]');
+      const glyph = '#duskline-aqi-' + (value <= 50 ? 'low' : value <= 100 ? 'medium' : 'high');
+      await expect(tile.locator('use')).toHaveAttribute('href', glyph);
+      await tile.click();
+      await expect(page.locator('#weatherSheetPanel .wx-sheet-icon use')).toHaveAttribute('href', glyph);
+      const sheet = page.locator('#weatherSheetBody');
+      await expect(sheet).toContainText(label);
+      await expect(sheet).toContainText(range);
+      if (value === 151) {
+        await expect(sheet).toContainText('Some members of the general public may experience health effects; members of sensitive groups may experience more serious health effects.');
+      }
     }
-  }
-});
+  });
+}
 
 test('U.S. cities use U.S. AQI and load the 24-hour outlook on demand', async ({ page }) => {
   let detailUrl = '';
