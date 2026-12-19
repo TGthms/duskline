@@ -601,7 +601,7 @@
         if (openCity && sameCity(openCity.city, pack.city) && isDetailShowingOrOpening()) {
           const options = history.state && history.state.duskline && history.state.duskline.sheet;
           openDetail(pack);
-          if (sheetIntentOpen && options && !['units','primary','places','install','notifications'].includes(options.kind)) openSheet(options.kind, pack, Object.assign({}, options.options, {keepScroll:true}));
+          if (sheetIntentOpen && options && !['units','primary','places','install','notifications','share'].includes(options.kind)) openSheet(options.kind, pack, Object.assign({}, options.options, {keepScroll:true}));
         }
       },
       failed: function () {
@@ -1600,6 +1600,19 @@
     dailyPreview: function (pack) { return chartsApi.dailyBarsHtml(pack.weather.daily || {}, {
       timeZone:cityTimeZone(pack,pack.city), hourly:pack.weather.hourly, limit:5, skipToday:true
     }); },
+    hasSkyPreview: function (pack, start, now) {
+      const hourly = pack.weather.hourly;
+      if (pack.stored || !hourly?.time) return false;
+      const zone = cityTimeZone(pack, pack.city);
+      return hourly.time.slice(start, start + 24).some((time, offset) =>
+        W.explore.hasPreviewHour(hourly, start + offset, stampToMs(time, zone), now));
+    },
+    openSkyPreview: function (city, trigger) {
+      const pack = cache.get(cityKey(city));
+      if (!pack?.weather) return;
+      openDetail(pack, trigger);
+      detailMods.querySelector('.wx-preview-open')?.click();
+    },
     dateKey: function (time,pack) { const zone=cityTimeZone(pack,pack.city); return chartsApi.localDateKey(stampToMs(time,zone),zone); },
     openDay: async function (city, date, hourIndex) {
       const cached = cache.get(cityKey(city));
@@ -1638,6 +1651,7 @@
       else if (kind === 'units') openUnitsSheet();
       else if (kind === 'notifications') openNotificationSettings();
       else if (kind === 'primary') openGreetingLocationSheet();
+      else if (kind === 'share') openShareSheet();
       else if (openCity && openCity.weather) openSheet(kind,openCity,options);
     }
   });
@@ -3149,11 +3163,11 @@
     return skyOpts;
   }
 
-  function openDetail(pack) {
+  function openDetail(pack, entryControl = document.activeElement) {
     if (!detailEl || !pack || !pack.weather) return;
     if (navigationApi) navigationApi.detail(pack.city);
     if (!isDetailShowingOrOpening()) {
-      detailReturnFocus = document.activeElement;
+      detailReturnFocus = entryControl;
       const item = detailReturnFocus && detailReturnFocus.closest && detailReturnFocus.closest('li[data-city-key]');
       detailReturnKey = item && item.dataset.cityKey;
     }
@@ -3179,6 +3193,7 @@
     const restorePreviewFocus = previousPreview && previousPreview.contains(document.activeElement)
       ? document.activeElement.dataset.previewControl : null;
     const currentSky = renderCitySky(pack, cur);
+    detailHero.forecast = {reading:cur, options:currentSky};
     // Ensure back control is always interactive
     if (detailBack) {
       detailBack.hidden = false;
@@ -3342,6 +3357,7 @@
     const nowMs = Date.now();
     const firstHour = hourlyStartIndex(times, stripTz, nowMs);
     const start = firstHour < 0 ? times.length : firstHour;
+    let canPreview = false;
     for (let i = start; i < Math.min(start + 24, times.length); i++) {
       let lab = '';
       if (isBareWallClock(times[i])) {
@@ -3358,6 +3374,7 @@
         } catch (e) { lab = ''; }
       }
       const stamp = stampToMs(times[i], stripTz);
+      if (!canPreview && !pack.stored) canPreview = W.explore.hasPreviewHour(hourly, i, stamp, currentSky.at);
       const {live, code, temperature, probability: pop} = W.planning.reading(pack, i, stamp, nowMs);
       const nowLabel = t('weather.now', 'Now');
       const hourLabel = [live ? nowLabel : formatClock(times[i], stripTz), condLabel(code),
@@ -3376,7 +3393,7 @@
         : `<div class="weather-hourly-loading" role="status" aria-live="polite"><span class="loader" aria-hidden="true"></span><span>${escapeHtml(t('weather.loadingForecast', 'Loading forecast…'))}</span></div>`;
     }
     const hourlyTitle = t('weather.hourly', 'Hourly Forecast');
-    const preview = !pack.stored && start < times.length
+    const preview = canPreview
       ? `<button type="button" class="wx-preview-open" aria-expanded="false">${escapeHtml(t('weather.skyPreview'))}</button>` : '';
     mods.push(`<div class="weather-mod weather-mod-wide weather-mod-hourly" data-sheet="conditions"><div class="wx-hour-heading"><button type="button" class="weather-mod-label weather-hourly-open" aria-label="${escapeHtml(hourlyTitle)}">${modLabelIcon('conditions')}<span>${escapeHtml(hourlyTitle)}</span></button>${preview}</div>${hourlyHtml}</div>`);
 
@@ -3429,13 +3446,14 @@
     detailMods.innerHTML = mods.join('');
     const previewButton = detailMods.querySelector('.wx-preview-open');
     if (previewButton) {
-      W.explore.bind({button:previewButton, previewAt, restorePreviewFocus, hero:detailHero, sky:detailSky, scroll:detailScroll,
-        pack, currentSky, skyApi, t, fmtTemp, condLabel, condIcon, escapeHtml, displayCityName, night:isNightForPack,
-        renderCitySky, locale:localeTag(), unit:useF() ? 'F' : 'C', notify});
+      W.explore.bind({button:previewButton, previewAt, restorePreviewFocus, hero:detailHero, scroll:detailScroll,
+        pack, currentSky, t, fmtTemp, condLabel, condIcon, escapeHtml, night:isNightForPack,
+        renderCitySky, locale:localeTag(), openShare:openShareSheet});
       if (focused?.matches('.wx-preview-open')) previewButton.focus({preventScroll:true});
     } else if (restorePreviewFocus || focused?.matches('.wx-preview-open')) {
       (detailMods.querySelector('.weather-hourly-open') || detailBack).focus({preventScroll:true});
     }
+    if (sheetIntentOpen && activeSheetKind === 'share') prepareShareImage();
     const newStrip = detailMods.querySelector('.weather-hourly');
     if (newStrip) {newStrip.scrollLeft=stripScroll;chartsApi.bindHourlyList(newStrip);}
     if (focusKey) {
@@ -3504,6 +3522,10 @@
           detailEl.classList.add('open', 'wx-detail-enter');
           // Re-assert after rAF window so list-paint races cannot leave inert/hidden open
           markDetailInteractive();
+          // A dashboard shortcut can open the preview before its slider is focusable.
+          if (document.activeElement === detailBack || !detailEl.contains(document.activeElement)) {
+            restoreFocus(detailHero.querySelector('[data-preview-control="slider"]'));
+          }
           if (detailEnterTimer) window.clearTimeout(detailEnterTimer);
           detailEnterTimer = window.setTimeout(function () {
             if (motionGen !== detailMotionGen) return;
@@ -4194,6 +4216,7 @@
     sheetEl.style.pointerEvents = 'none';
     sheetEl.style.opacity = '';
     try { sheetEl.inert = true; } catch (e) { /* older browsers */ }
+    if (sheetEl.dataset.sheetKind === 'share') sheetBody.replaceChildren();
     W.modal.close('sheet');
     setDetailBehindSheet(false);
     const covered = document.documentElement.classList.contains('wx-sheet-open');
@@ -4357,7 +4380,8 @@
       const tile = returnKind && detailMods && detailMods.querySelector('[data-sheet="' + CSS.escape(returnKind) + '"]');
       const hour=returnHour && detailMods && detailMods.querySelector('[data-hour-at="'+CSS.escape(returnHour)+'"]');
       const control=tile && (tile.tagName==='BUTTON' ? tile : tile.querySelector('button'));
-      restoreFocus(returnFocus,hour || day || control || (isDetailVisible()?detailBack:unitsBtn));
+      const previewShare = returnFocus?.matches('[data-postcard]') && detailHero.querySelector('[data-postcard]');
+      restoreFocus(returnFocus, previewShare || hour || day || control || (isDetailVisible()?detailBack:unitsBtn));
     }
     sheetGen += 1;
     const gen = sheetGen;
@@ -4650,6 +4674,7 @@
     if (!detailEl) return;
     const returnFocus = detailReturnFocus;
     const returnKey = detailReturnKey;
+    const returnHomeKey = returnFocus?.matches('[data-home-preview]') && openCity ? cityKey(openCity.city) : null;
     detailReturnFocus = null;
     detailReturnKey = null;
     const motionGen = cancelDetailMotion();
@@ -4675,7 +4700,10 @@
       finally { mapNavigationSuspended = false; }
     } else {
       const returnRow = returnKey && shellEl && shellEl.querySelector('li[data-city-key="' + CSS.escape(returnKey) + '"] .weather-row');
-      restoreFocus(returnFocus && returnFocus.isConnected ? returnFocus : returnRow, searchEl);
+      const home = returnHomeKey && $('weatherHome');
+      const returnHome = home && !home.hidden && home.dataset.cityKey === returnHomeKey
+        ? home.querySelector('[data-home-preview], [data-home-open]') : null;
+      restoreFocus(returnFocus && returnFocus.isConnected ? returnFocus : returnHome || returnRow, searchEl);
     }
 
     if (!isOpen) {
@@ -5398,7 +5426,6 @@
     });
   }
   function openManualShareSheet(url) {
-    setSheetTitle(`<div class="wx-sheet-head" data-sheet-title><div class="wx-sheet-icon">${modLabelIcon('conditions')}</div><h3 class="wx-sheet-title">${escapeHtml(t('weather.shareForecast', 'Share forecast'))}</h3></div>`);
     sheetBody.innerHTML = `<p class="wx-sheet-context">${escapeHtml(t('weather.notice.copyManually', 'Select this link to copy it:'))}</p><input id="wxShareLink" class="wx-share-link" type="text" readonly value="${escapeHtml(url)}" aria-label="${escapeHtml(t('weather.shareForecast', 'Share forecast'))}">`;
     const input = $('wxShareLink');
     presentSheet(input);
@@ -5433,9 +5460,110 @@
     restoreFocus(priorFocus, detailShareBtn);
     return copied;
   }
-  if (detailShareBtn) detailShareBtn.addEventListener('click', async function () {
-    if (!openCity || !openCity.city) return;
-    const city = openCity.city;
+  function openShareSheet() {
+    if (!openCity?.city) return;
+    const {city} = openCity;
+    activeSheetKind = 'share';
+    navigationApi?.sheet('share');
+    setSheetTitle(`<div class="wx-sheet-head" data-sheet-title><div class="wx-sheet-icon">${weatherIcon('share')}</div><h3 class="wx-sheet-title">${escapeHtml(t('weather.shareForecast'))}</h3></div>`);
+    sheetBody.innerHTML = `<div class="wx-share-choices">
+      <button type="button" data-share="image" disabled>
+        <svg aria-hidden="true" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="4"/><circle cx="9" cy="9" r="2"/><path d="m4 19 5-5 3 3 5-6 4 5"/></svg>
+        ${escapeHtml(t('weather.shareImage'))}</button>
+      <button type="button" data-share="link">
+        <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M10 13a5 5 0 0 0 7.5.5l3-3a5 5 0 0 0-7-7L12 5M14 11a5 5 0 0 0-7.5-.5l-3 3a5 5 0 0 0 7 7L12 19"/></svg>
+        ${escapeHtml(t('weather.shareLink'))}</button></div>`;
+    const link = sheetBody.querySelector('[data-share="link"]');
+    link.addEventListener('click', () => runShare(link, () => shareForecastLink(city)));
+    presentSheet();
+    if (openCity.weather) prepareShareImage();
+  }
+
+  async function runShare(button, action) {
+    const choices = button.closest('.wx-share-choices');
+    if (!choices || choices.inert) return;
+    choices.inert = true;
+    try {
+      await action();
+    } finally {
+      choices.inert = false;
+    }
+  }
+
+  function prepareShareImage() {
+    const image = sheetBody.querySelector('[data-share="image"]:disabled:not([aria-busy])');
+    if (!image) return;
+    const {city, source} = openCity;
+    const forecast = (detailHero.querySelector('.wx-preview') || detailHero).forecast;
+    const generation = sheetGen;
+    // Prepare before the second tap so WebKit receives the file during user activation.
+    const {reading, options} = forecast;
+    const observed = stampToMs(reading.time, options.timeZone);
+    const date = new Intl.DateTimeFormat(localeTag(), {timeZone:options.timeZone, month:'short', day:'numeric',
+      hour:'numeric', minute:'2-digit', timeZoneName:'short'}).format(Number.isFinite(observed) ? observed : options.at);
+    image.setAttribute('aria-busy','true');
+    const place = displayCityName(city);
+    const temperature = fmtTemp(reading.temperature_2m) + (useF() ? 'F' : 'C');
+    const condition = condLabel(reading.weather_code);
+    const description = [place, temperature, condition, date].join(', ');
+    W.explore.postcard(detailSky, skyApi, options, reading.weather_code, place, temperature, condition, date, source)
+      .then(file => {
+        if (generation !== sheetGen) return;
+        image.removeAttribute('aria-busy');
+        image.disabled = false;
+        image.addEventListener('click', () => runShare(image, () => shareForecastImage(file, description)));
+      }).catch(() => {
+        if (generation !== sheetGen) return;
+        image.setAttribute('aria-busy', 'false');
+        image.append(' · ' + t('weather.unavailable'));
+      });
+  }
+
+  function showPostcard(file, description) {
+    const reader = new FileReader();
+    const generation = sheetGen;
+    reader.onload = () => {
+      if (generation !== sheetGen) return;
+      const preview = new Image();
+      preview.src = reader.result;
+      preview.alt = description;
+      preview.className = 'wx-share-preview';
+      sheetBody.replaceChildren(preview);
+      sheetPanel.focus({preventScroll:true});
+    };
+    reader.onerror = () => {
+      if (generation === sheetGen) notify(t('weather.unavailable'), 'error');
+    };
+    reader.readAsDataURL(file);
+  }
+
+  async function shareForecastImage(file, description) {
+    const payload = {files:[file]};
+    let canShare = false;
+    try { canShare = navigator.share && navigator.canShare?.(payload); } catch { /* File sharing is unavailable. */ }
+    if (canShare) {
+      const generation = sheetGen;
+      try {
+        await navigator.share(payload);
+      } catch (error) {
+        if (generation !== sheetGen) return;
+        if (error.name !== 'AbortError') return showPostcard(file, description);
+      }
+      if (generation === sheetGen) closeSheet();
+    } else if (navigator.maxTouchPoints || navigator.standalone || matchMedia('(pointer: coarse), (display-mode: standalone)').matches) {
+      showPostcard(file, description);
+    } else {
+      const link = document.createElement('a');
+      link.href = URL.createObjectURL(file);
+      link.download = file.name;
+      link.click();
+      setTimeout(() => URL.revokeObjectURL(link.href), 30000);
+      closeSheet();
+    }
+  }
+
+  async function shareForecastLink(city) {
+    const generation = sheetGen;
     const url = new URL(location.pathname || '/', location.origin);
     const params = new URLSearchParams();
     params.set('lat', String(city.lat));
@@ -5447,22 +5575,22 @@
     if (city.country) params.set('country', city.country);
     url.search = params.toString();
     if (typeof navigator.share === 'function') {
-      if (detailEl.classList.contains('wx-sharing')) return;
-      detailEl.classList.add('wx-sharing');
-      skyApi?.pauseStormFx(detailFx);
       try {
-        await navigator.share({ title: 'duskline · ' + displayCityName(city), url: url.href });
+        await navigator.share({title:'duskline · ' + displayCityName(city), url:url.href});
+        if (generation === sheetGen) closeSheet();
         return;
-      } catch (e) {
-        if (e && e.name === 'AbortError') return;
-      } finally {
-        detailEl.classList.remove('wx-sharing');
-        if (isPageActive() && isDetailVisible()) skyApi?.resumeStormFx(detailFx);
+      } catch (error) {
+        if (generation !== sheetGen) return;
+        if (error.name === 'AbortError') return closeSheet();
       }
     }
-    if (await copyShareLink(url.href)) notify(t('weather.linkCopied', 'Link copied'));
-    else openManualShareSheet(url.href);
-  });
+    const copied = await copyShareLink(url.href);
+    if (generation !== sheetGen) return;
+    if (!copied) return openManualShareSheet(url.href);
+    closeSheet({immediate:true});
+    notify(t('weather.linkCopied', 'Link copied'));
+  }
+  detailShareBtn?.addEventListener('click', openShareSheet);
   if (sheetClose) sheetClose.addEventListener('click', closeSheet);
   if (sheetEl) sheetEl.addEventListener('click', (e) => { if (e.target === sheetEl) closeSheet(); });
   if (unitsBtn) unitsBtn.addEventListener('click', openUnitsSheet);

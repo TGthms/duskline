@@ -103,7 +103,7 @@ body.duskline .weather-daily-row:hover { background: rgba(80,126,166,.1); }
 
 #weatherCollapse[hidden] { display: none !important; }
 
-.weather-home-actions button, .weather-home [data-home-retry] { min-height: 44px; border-radius: 12px; padding: 8px 14px; font: inherit; font-size: 13px; border: 1px solid rgba(185,214,238,.25); color: inherit; cursor: pointer; }
+.weather-home-actions button, .weather-home [data-home-retry], .weather-home [data-home-preview] { min-height: 44px; border-radius: 12px; padding: 8px 14px; font: inherit; font-size: 13px; border: 1px solid rgba(185,214,238,.25); color: inherit; cursor: pointer; }
 
 .weather-hourly-item > div:first-child { white-space: nowrap; }
 
@@ -232,6 +232,11 @@ html[data-motion-effective="off"] .weather-route-progress::after { animation: no
 .weather-home .weather-home-range { display: flex; justify-content: flex-end; flex-wrap: wrap; gap: 4px 10px; margin: 6px 0 0; font-size: clamp(14px,1.6vw,18px); font-weight: 600; }
 .weather-home .weather-home-insight { border-top: 1px solid rgba(224,240,255,.27); max-width: none; margin: 0; padding: 12px 0; font-size: 14px; line-height: 1.5; color: var(--home-secondary); }
 .weather-home-hours { border-top: 1px solid rgba(224,240,255,.27); padding: 16px 0 14px; min-width: 0; }
+.weather-home-hours-heading:has([data-home-preview]) { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 8px; }
+.weather-home-hours-heading:has([data-home-preview]) .weather-home-caption { margin: 0; }
+.weather-home [data-home-preview] { min-width: 0; overflow-wrap: anywhere; font-weight: 600; background: rgba(255,255,255,.12); }
+.weather-home [data-home-preview]:hover { background: rgba(255,255,255,.22); }
+.weather-home [data-home-preview]:focus-visible { outline: 2px solid #b9e2ff; outline-offset: 3px; }
 body.duskline .weather-home .weather-hourly { display: flex; gap: 18px; width: 100%; margin: 0; height: auto; min-height: 124px; padding: 0 0 4px; overflow-x: auto; overflow-y: hidden; overscroll-behavior-inline: contain; scrollbar-width: thin; }
 .weather-home .weather-hourly-item { flex: 1 0 48px; min-width: 48px; line-height: 1.25; }
 .weather-home .weather-hourly-item > div:first-child { color: var(--home-secondary); font-size: 12px; font-weight: 600; }

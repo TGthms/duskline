@@ -955,13 +955,17 @@ test('city sky retains its scene on scroll and suspends motion while a chart cov
     Object.defineProperty(navigator, 'share', {
       configurable: true,
       value: () => new Promise((resolve, reject) => {
+        window.shareCalls = (window.shareCalls || 0) + 1;
         window.cancelShare = () => reject(new DOMException('Cancelled', 'AbortError'));
       })
     });
   });
   await page.locator('#weatherDetailShare').click();
+  await page.locator('[data-share=link]').click();
   await expect(rain).toHaveCSS('animation-play-state', 'paused');
   expect(await fx.evaluate(el => !!el._wxBolt)).toBe(false);
+  await page.locator('[data-share=link]').evaluate(button => button.click());
+  expect(await page.evaluate(() => window.shareCalls)).toBe(1);
   await page.evaluate(() => window.cancelShare());
   await expect(rain).toHaveCSS('animation-play-state', 'running');
   await expect.poll(() => fx.evaluate(el => !!el._wxBolt)).toBe(true);

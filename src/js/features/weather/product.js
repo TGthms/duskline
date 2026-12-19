@@ -85,6 +85,7 @@
       const samePlace = home.dataset.cityKey === cityKey(city);
       const previousScroll = samePlace && previousStrip ? previousStrip.scrollLeft : 0;
       const restoreStripFocus = samePlace && previousStrip === document.activeElement;
+      const restorePreviewFocus = samePlace && home.contains(active) && active.matches('[data-home-preview]');
       const previousHourFocus = samePlace && home.contains(document.activeElement) && document.activeElement.dataset.hourAt;
       const previousDayFocus = samePlace && home.contains(document.activeElement) && document.activeElement.dataset.dayDate;
       home.dataset.cityKey = cityKey(city);
@@ -132,6 +133,9 @@
       const daily = deps.dailyPreview ? deps.dailyPreview(pack) : '';
       const previewCount=(daily.match(/data-day-date=/g) || []).length;
       const waitingHours=pack.needsEnrich && !pack.stored && !pack.enrichmentError;
+      const hourlyLabel = esc(pack.stored ? t('weather.savedHourlyForecast', 'Saved hourly forecast') : t('weather.nextHours', 'Next hours'));
+      const skyPreview = deps.hasSkyPreview(pack, start, now)
+        ? `<button type="button" data-home-preview>${esc(t('weather.skyPreview'))}</button>` : '';
       const markup = `
         ${cityHeading}
         <div class="weather-home-current">
@@ -146,8 +150,8 @@
         ${plan ? `<div class="weather-home-insight weather-home-plan">${plan}</div>` : insight ? `<p class="weather-home-insight">${esc(insight)}</p>` : ''}
         <div class="weather-home-enrollment"></div>
         <div class="weather-home-outlook"><div class="weather-home-hours">
-          <span class="weather-home-caption">${esc(pack.stored ? t('weather.savedHourlyForecast', 'Saved hourly forecast') : t('weather.nextHours', 'Next hours'))}</span>
-          <div class="weather-hourly" tabindex="0" role="group" aria-label="${esc(pack.stored ? t('weather.savedHourlyForecast', 'Saved hourly forecast') : t('weather.nextHours', 'Next hours'))}">${hours || `<div class="weather-hourly-loading">${waitingHours ? '<span class="loader" aria-hidden="true"></span>' : ''}<span>${esc(!waitingHours ? t('weather.hourlyUnavailable','Hourly forecast unavailable') : t('weather.loadingForecast','Loading forecast…'))}</span></div>`}</div>
+          <div class="weather-home-hours-heading"><span class="weather-home-caption">${hourlyLabel}</span>${skyPreview}</div>
+          <div class="weather-hourly" tabindex="0" role="group" aria-label="${hourlyLabel}">${hours || `<div class="weather-hourly-loading">${waitingHours ? '<span class="loader" aria-hidden="true"></span>' : ''}<span>${esc(!waitingHours ? t('weather.hourlyUnavailable','Hourly forecast unavailable') : t('weather.loadingForecast','Loading forecast…'))}</span></div>`}</div>
         </div>
         ${daily ? `<div class="weather-home-daily"><span class="weather-home-caption">${esc(previewCount ? t('weather.dailyN','{n}-Day Forecast').replace('{n}',String(previewCount)) : t('weather.daily','10-Day Forecast'))}</span>${previewCount ? daily : '<p>'+esc(t('weather.unavailable','Unavailable'))+'</p>'}</div>` : ''}</div>
         <div class="weather-home-meta"><small>${esc(deps.updated(pack))}</small><div class="weather-home-actions"><button type="button" data-home-open>${esc(t('weather.viewForecast','View forecast'))}</button></div></div>`;
@@ -163,14 +167,18 @@
         button.addEventListener('click',function () { deps.openDay(selectedCity(),button.dataset.dayDate); });
       });
       const strip = home.querySelector('.weather-hourly');
+      const previewButton = home.querySelector('[data-home-preview]');
+      const forecastButton = home.querySelector('[data-home-open]');
+      previewButton?.addEventListener('click', () => deps.openSkyPreview(selectedCity(), previewButton));
       strip.scrollLeft = previousScroll;
       if (restoreStripFocus) strip.focus({preventScroll:true});
+      else if (restorePreviewFocus) (previewButton || forecastButton).focus({preventScroll:true});
       else if(previousHourFocus) home.querySelector('[data-hour-at="'+previousHourFocus+'"]')?.focus({preventScroll:true});
       else if (previousDayFocus) {
         const day = Array.from(home.querySelectorAll('[data-day-date]')).find(button=>button.dataset.dayDate === previousDayFocus);
         if (day) day.focus({preventScroll:true});
       }
-      home.querySelector('[data-home-open]').addEventListener('click', () => deps.open(selectedCity()));
+      forecastButton.addEventListener('click', () => deps.open(selectedCity()));
       deps.bindAlerts(home,pack);
       if(deps.bindHourly) deps.bindHourly(strip);
 

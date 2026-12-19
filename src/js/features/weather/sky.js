@@ -150,11 +150,11 @@
 
     function armStormFx(host) {
       stopStormFx(host);
-      if (!host || document.hidden || host.closest('.wx-below-hero, .wx-sharing, .wx-sheet-open, .weather-map-open') || !motionFull()) return;
+      if (!host || document.hidden || host.closest('.wx-below-hero, .wx-sheet-open, .weather-map-open') || !motionFull()) return;
       if (!host.classList.contains('wx-sky--storm')) return;
       const fire = function () {
         if (!host.classList.contains('wx-sky--storm')) return;
-        if (document.hidden || host.closest('.wx-below-hero, .wx-sharing, .wx-sheet-open, .weather-map-open')) return;
+        if (document.hidden || host.closest('.wx-below-hero, .wx-sheet-open, .weather-map-open')) return;
         const wrap = host.querySelector('.wx-lightning');
         if (!wrap) return;
         let svg = wrap.querySelector('.wx-lightning-bolt');

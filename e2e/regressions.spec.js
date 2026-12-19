@@ -544,6 +544,51 @@ test('closing a city does not dismiss a place picker opened during its exit tran
   await expect(page.locator('#weatherSheetBody [role="radio"]')).toHaveCount(1);
 });
 
+test('image sharing uses the native sheet on the tap and cancellation never downloads', async ({page}, testInfo) => {
+  const downloads = [];
+  page.on('download', item => downloads.push(item));
+  await page.addInitScript(() => {
+    Object.defineProperty(navigator, 'canShare', {configurable:true, value: data =>
+      data.files?.length === 1 && data.files[0] instanceof File && data.files[0].type === 'image/png'});
+    Object.defineProperty(navigator, 'share', {configurable:true, value: async ({files}) => {
+      const file = files[0];
+      window.sharedImage = {name:file.name, bytes:file.size, active:navigator.userActivation.isActive};
+      throw new DOMException('Cancelled', 'AbortError');
+    }});
+  });
+  await stubWeather(page);
+  await page.goto('/?city=tokyo');
+  const share = page.locator('#weatherDetailShare');
+  await share.focus();
+  await share.press('Enter');
+  const image = page.locator('[data-share=image]');
+  await expect(image).toBeEnabled();
+  await expect(page.locator('[data-share=link]')).toBeVisible();
+  await page.locator('#weatherSheetPanel').screenshot({path:testInfo.outputPath('share.png')});
+  await image.click();
+  await expect(page.locator('#weatherSheet')).toBeHidden();
+  await expect(share).toBeFocused();
+  const file = await page.evaluate(() => window.sharedImage);
+  expect(file.name).toBe('duskline-Tokyo.png');
+  expect(file.bytes).toBeGreaterThan(10000);
+  expect(file.active).toBe(true);
+  expect(downloads).toHaveLength(0);
+});
+
+test('touch devices without file sharing can save the image in place', async ({page}, testInfo) => {
+  test.skip(!testInfo.project.use.hasTouch);
+  await page.addInitScript(() => Object.defineProperty(navigator, 'canShare', {value:() => false}));
+  await stubWeather(page);
+  await page.goto('/?city=tokyo');
+  await page.locator('#weatherDetailShare').click();
+  await page.locator('[data-share=image]').click();
+  const image = page.locator('.wx-share-preview');
+  await expect.poll(() => image.evaluate(el => el.naturalWidth)).toBe(1080);
+  await page.keyboard.press('Escape');
+  await expect(page.locator('#weatherSheet')).toBeHidden();
+  await expect(page.locator('#weatherDetail')).toBeVisible();
+});
+
 test('share creates a direct city link with its forecast coordinates', async ({ page }) => {
   await page.addInitScript(() => {
     Object.defineProperty(navigator, 'share', { configurable: true, value: async data => { window.__sharedForecast = data; } });
@@ -552,6 +597,7 @@ test('share creates a direct city link with its forecast coordinates', async ({ 
   await page.goto('/?city=tokyo');
   await expect(page.locator('#weatherDetail')).toHaveClass(/open/);
   await page.locator('#weatherDetailShare').click();
+  await page.locator('[data-share=link]').click();
   const shared = await page.evaluate(() => window.__sharedForecast);
   expect(shared.title).toContain('Tokyo');
   const url = new URL(shared.url);
@@ -766,6 +812,7 @@ test('share exposes a selectable link when clipboard APIs are unavailable', asyn
   await page.goto('/?city=tokyo');
   await expect(page.locator('#weatherDetail')).toHaveClass(/open/);
   await page.locator('#weatherDetailShare').click();
+  await page.locator('[data-share=link]').click();
   await expect(page.locator('#weatherSheet')).toHaveClass(/open/);
   await expect(page.locator('#wxShareLink')).toHaveValue(/lat=35\.6762.*lon=139\.6503/);
   await expect(page.locator('#wxShareLink')).toBeFocused();
@@ -781,6 +828,7 @@ test('share confirms a legacy clipboard copy when native clipboard is unavailabl
   await page.goto('/?city=tokyo');
   await expect(page.locator('#weatherDetail')).toHaveClass(/open/);
   await page.locator('#weatherDetailShare').click();
+  await page.locator('[data-share=link]').click();
   await expect(page.locator('.weather-toast')).toContainText('Link copied');
   await expect(page.locator('#weatherSheet')).not.toHaveClass(/open/);
 });
@@ -2652,7 +2700,81 @@ test('backgrounding defers map recovery without spending an attempt',async ({pag
  await page.clock.fastForward(40000);expect(styles).toBe(3);
 });
 
-test('sky preview follows forecast hours, exports the selected city and restores Now', async ({page}) => {
+test('My Sky opens the primary city sky preview directly and restores focus @core', async ({page}, testInfo) => {
+  const now = Date.parse('2026-10-06T12:30Z');
+  await page.clock.setFixedTime(now);
+  await page.addInitScript(() => {
+    localStorage.setItem('duskline-weather-mode', 'my-sky');
+    localStorage.setItem('duskline-weather-greeting-city', JSON.stringify({
+      name:'Boston', lat:42.36, lon:-71.06, tz:'America/New_York', country:'United States', country_code:'US'
+    }));
+  });
+  await stubWeather(page);
+  await page.route('https://api.open-meteo.com/**', route => {
+    if (!route.request().url().includes('hourly=')) return route.fallback();
+    const forecast = body(false, now, 0);
+    forecast.hourly.weather_code[13] = 75;
+    forecast.hourly.temperature_2m[13] = 0;
+    return route.fulfill({json:forecast});
+  });
+  await page.goto('/');
+  const preview = page.locator('#weatherHome').getByRole('button', {name:'Sky preview', exact:true});
+  await expect(preview).toBeVisible();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(page.viewportSize().width);
+  await preview.scrollIntoViewIfNeeded();
+  await page.screenshot({path:testInfo.outputPath('my-sky-preview-shortcut.png')});
+  await preview.press('Enter');
+  const hero = page.locator('#weatherDetailHero');
+  const slider = hero.getByRole('slider', {name:'Sky preview'});
+  await expect(hero.getByRole('heading')).toHaveText('Boston');
+  await expect(slider).toBeFocused();
+  await slider.press('ArrowRight');
+  await expect(slider).toHaveAttribute('aria-valuetext', /Heavy snow/i);
+  await page.screenshot({path:testInfo.outputPath('my-sky-forecast-preview.png'), animations:'disabled'});
+  await page.evaluate(() => window.setDusklineLanguage('ro'));
+  const localizedLabel = 'Previzualizarea cerului';
+  await expect(hero.getByRole('slider', {name:localizedLabel})).toHaveValue('1');
+  await page.locator('#weatherDetailBack').click();
+  const localizedPreview = page.locator('#weatherHome').getByRole('button', {name:localizedLabel, exact:true});
+  await expect(localizedPreview).toBeFocused();
+  await page.setViewportSize({width:320,height:780});
+  await expect(localizedPreview).toBeVisible();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
+  const size = await localizedPreview.boundingBox();
+  expect(size.height).toBeGreaterThanOrEqual(44);
+  expect(size.x + size.width).toBeLessThanOrEqual(320);
+  await page.locator('#weatherHome .weather-home-hours').screenshot({path:testInfo.outputPath('my-sky-preview-shortcut-320-ro.png')});
+});
+
+for (const stored of [false, true]) {
+  test(`My Sky hides sky preview with ${stored ? 'saved forecasts' : 'missing forecast readings'}`, async ({page}) => {
+    const now = Date.parse('2026-10-06T12:30Z');
+    const city = {name:'Paris', lat:48.85, lon:2.35, tz:'Europe/Paris', country:'France', country_code:'FR'};
+    const weather = body(false, now, 0);
+    if (!stored) weather.hourly.weather_code.fill(null);
+    await page.clock.setFixedTime(now);
+    await page.addInitScript(({city, snapshot}) => {
+      localStorage.setItem('duskline-weather-mode', 'my-sky');
+      localStorage.setItem('duskline-weather-greeting-city', JSON.stringify(city));
+      if (snapshot) localStorage.setItem('duskline-weather-snapshots-v1', JSON.stringify({version:1, packs:[snapshot]}));
+    }, {city, snapshot:stored ? {city, weather, fetchedAt:now - 3600000} : null});
+    await stubWeather(page);
+    await page.route('https://api.open-meteo.com/**', route => {
+      if (stored) return route.abort();
+      return route.request().url().includes('hourly=') ? route.fulfill({json:weather}) : route.fallback();
+    });
+    await page.goto('/');
+    const home = page.locator('#weatherHome');
+    await expect(home.locator('.weather-hourly-item').first()).toBeVisible();
+    if (stored) await expect(home).toContainText('Saved hourly forecast');
+    await expect(home.getByRole('button', {name:'Sky preview', exact:true})).toHaveCount(0);
+    await home.locator('[data-home-open]').click();
+    await expect(page.locator('#weatherModules .weather-hourly-item').first()).toBeVisible();
+    await expect(page.locator('#weatherModules .wx-preview-open')).toHaveCount(0);
+  });
+}
+
+test('sky preview follows forecast hours, exports the selected city and restores Now', async ({page}, testInfo) => {
   const now = Date.parse('2026-10-06T12:00Z');
   await page.clock.setFixedTime(now);
   await stubWeather(page);
@@ -2683,8 +2805,22 @@ test('sky preview follows forecast hours, exports the selected city and restores
   await page.evaluate(() => window.refreshWeatherUi({force:true}));
   await expect(save).toBeFocused();
   await expect(slider).toHaveAttribute('aria-valuetext', /Heavy snow/i);
-  const [download] = await Promise.all([page.waitForEvent('download'), hero.locator('[data-postcard]').click()]);
-  expect(download.suggestedFilename()).toMatch(/^duskline-Paris\.png$/);
+  await save.press('Enter');
+  await expect(page.locator('[data-share=image]')).toBeEnabled();
+  await page.evaluate(() => window.refreshWeatherUi({force:true}));
+  await page.keyboard.press('Escape');
+  await expect(save).toBeFocused();
+  await page.evaluate(() => Object.defineProperty(navigator, 'canShare', {value:() => false}));
+  await save.click();
+  if (testInfo.project.use.hasTouch) {
+    await page.locator('[data-share=image]').click();
+    await expect(page.locator('.wx-share-preview')).toHaveAttribute('alt', /Paris, (?:0°C|32°F), Heavy snow/i);
+    await page.locator('#weatherSheetClose').click();
+  } else {
+    const [download] = await Promise.all([page.waitForEvent('download'), page.locator('[data-share=image]').click()]);
+    expect(download.suggestedFilename()).toBe('duskline-Paris.png');
+  }
+  await expect(page.locator('#weatherSheet')).toBeHidden();
   await hero.locator('[data-current]').click();
   await expect(hero.locator('.weather-detail-temp')).toHaveText(observed);
   const jump = hero.locator('.wx-preview-events button').first();

@@ -45,9 +45,14 @@
       ${row('nextFullMoon', full)}${ranges.length ? row('goldenHour', ranges.join('\n')) : ''}</dl></section>`;
   }
 
+  function hasPreviewHour(hourly, index, at, now) {
+    return at > now && at <= now + 24 * hour
+      && hourly.weather_code?.[index] != null && hourly.temperature_2m?.[index] != null;
+  }
+
   function bind(deps) {
-    const {button, hero, sky, scroll, pack, currentSky, skyApi, t, fmtTemp, condLabel, condIcon,
-      escapeHtml:esc, displayCityName, renderCitySky, locale, notify} = deps;
+    const {button, hero, scroll, pack, currentSky, t, fmtTemp, condLabel, condIcon,
+      escapeHtml:esc, renderCitySky, locale} = deps;
     const {hourly, current} = pack.weather;
     const zone = currentSky.timeZone;
     const original = Array.from(hero.children);
@@ -60,9 +65,7 @@
       const i = Number(item.dataset.hourIndex);
       const time = hourly.time[i];
       const at = Number(item.dataset.hourAt);
-      if (!Number.isFinite(at) || at <= frames.at(-1).at) continue;
-      if (at > currentSky.at + 24 * hour) break;
-      if (hourly.weather_code?.[i] == null || hourly.temperature_2m?.[i] == null) continue;
+      if (at <= frames.at(-1).at || !hasPreviewHour(hourly, i, at, currentSky.at)) continue;
       const reading = {time};
       for (const key of ['temperature_2m','weather_code','wind_speed_10m','wind_direction_10m','wind_gusts_10m',
         'cloud_cover','visibility','dew_point_2m','relative_humidity_2m','precipitation']) {
@@ -103,16 +106,16 @@
           <input type="range" data-preview-control="slider" min="0" max="${frames.length - 1}" step="1" value="0" aria-label="${esc(t('weather.skyPreview'))}">
           <div class="wx-preview-events"></div>
           <div class="wx-preview-tools"><button type="button" data-preview-control="now" data-current>${esc(t('weather.now','Now'))}</button>
-          <button type="button" data-preview-control="save" data-postcard>${esc(t('weather.savePostcard'))}</button></div>
+          <button type="button" data-preview-control="save" data-postcard>${esc(t('weather.shareForecast'))}</button></div>
         </div>`;
       hero.replaceChildren(title, panel);
       const slider = panel.querySelector('input');
       const events = panel.querySelector('.wx-preview-events');
       const save = panel.querySelector('[data-postcard]');
-      let options;
       function select(index) {
         const {reading, at, label} = frames[index];
-        options = renderCitySky(pack, reading, at);
+        const options = renderCitySky(pack, reading, at);
+        panel.forecast = {reading, options};
         slider.value = String(index);
         panel.dataset.at = index ? String(at) : 'now';
         const chosen = index ? hours.find(item => Number(item.dataset.hourAt) === at)
@@ -157,20 +160,7 @@
       slider.addEventListener('input', () => select(Number(slider.value)));
       panel.querySelector('[data-current]').addEventListener('click', () => { select(0); slider.focus(); });
       panel.querySelector('.wx-preview-close').addEventListener('click', close);
-      save.addEventListener('click', async () => {
-        save.disabled = true;
-        const {reading, at} = frames[Number(slider.value)];
-        try {
-          const date = new Intl.DateTimeFormat(locale, {timeZone:zone, month:'short', day:'numeric',
-            hour:'numeric', minute:'2-digit', timeZoneName:'short'}).format(at);
-          await postcard(sky, skyApi, options, reading.weather_code, displayCityName(pack.city), fmtTemp(reading.temperature_2m) + deps.unit,
-            condLabel(reading.weather_code), date, pack.source);
-        } catch (error) {
-          notify(t('weather.unavailable', 'Unavailable'), 'error');
-        } finally {
-          save.disabled = false;
-        }
-      });
+      save.addEventListener('click', deps.openShare);
       select(Math.max(0, frames.findIndex(item => String(item.at) === restoreAt)));
       if (!restoreAt) scroll.scrollTop = 0;
       if (!restoreAt || deps.restorePreviewFocus) {
@@ -314,11 +304,7 @@
     text(source === 'nws' ? 'NWS' : source === 'nws+om' ? 'NWS · Open-Meteo' : 'Open-Meteo', 1264, '500 30px');
     const blob = await new Promise(resolve => canvas.toBlob(resolve, 'image/png'));
     if (!blob) throw new Error('Canvas export failed');
-    const link = document.createElement('a');
-    link.href = URL.createObjectURL(blob);
-    link.download = 'duskline-' + city + '.png';
-    link.click();
-    setTimeout(() => URL.revokeObjectURL(link.href), 30000);
+    return new File([blob], 'duskline-' + city + '.png', {type:'image/png'});
   }
-  W.explore = {bind, astronomyCard};
+  W.explore = {bind, astronomyCard, postcard, hasPreviewHour};
 })(window);

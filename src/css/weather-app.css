@@ -4238,6 +4238,45 @@ html[data-motion-effective="off"] .wx-units-pill {
     0 24px 64px rgba(18, 42, 72, 0.22),
     inset 0 1px 0 rgba(255, 255, 255, 0.85);
 }
+.wx-share-choices {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+  padding-block: 6px 12px;
+}
+.wx-share-choices button {
+  display: grid;
+  justify-items: center;
+  gap: 10px;
+  padding: 18px 6px;
+  border: 1px solid var(--wx-sheet-line);
+  border-radius: 18px;
+  background: color-mix(in srgb, currentColor 6%, transparent);
+  color: var(--wx-sheet-ink);
+  font: 600 16px/1.3 var(--ff-body);
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}
+.wx-share-choices svg {
+  width: 26px;
+  height: 26px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.7;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.wx-share-choices button:enabled:is(:hover,:focus-visible) { background: #699fe735; }
+.wx-share-choices button:disabled { opacity: .55; cursor: default; }
+.wx-share-preview {
+  display: block;
+  width: min(100%, 48svh);
+  margin: 0 auto;
+  border-radius: 16px;
+  -webkit-touch-callout: default;
+  user-select: auto;
+  -webkit-user-select: auto;
+}
 .wx-share-link {
   display: block;
   width: 100%;
@@ -4641,6 +4680,6 @@ html:not([data-motion-effective="off"]) body.page-tools:has(.weather-root) .weat
 
 /* Preserve the visible sky and animation phase when the forecast covers the hero. */
 .weather-detail.wx-below-hero :is(.wx-cloud,.wx-rain,.wx-snow,.wx-meteor,.wx-fog,.wx-stars i),
-#weatherDetail:is(.wx-page-hidden,.wx-sharing) :is(.wx-ornament,.wx-stars i),
+#weatherDetail.wx-page-hidden :is(.wx-ornament,.wx-stars i),
 html.wx-sheet-open #weatherDetail :is(.wx-ornament,.wx-stars i) { animation-play-state:paused !important; }
 .weather-detail.wx-below-hero .weather-detail-bar { background:rgba(10,26,48,.96) !important; }
