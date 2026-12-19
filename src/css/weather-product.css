@@ -192,6 +192,31 @@ html[data-motion-effective="off"] .weather-route-progress::after { animation: no
   background: linear-gradient(110deg, #091c37aa, #091c3773 65%, #091c3799);
   opacity: 1;
 }
+/* Clear daylight uses dark ink over a bright sky, independent of the page theme. */
+#weatherList .weather-row[data-weather-palette="clear-day"] {
+  color: #143552;
+  background:
+    radial-gradient(ellipse 75% 120% at var(--wx-card-origin) 0%, #fff5d880, transparent 72%),
+    linear-gradient(145deg, color-mix(in srgb, var(--wx-sky-1) 28%, #bee6fa),
+      color-mix(in srgb, var(--wx-sky-2) 25%, #8bcdf6));
+}
+#weatherList .weather-row[data-weather-palette="clear-day"]::before {
+  opacity: .22;
+}
+#weatherList .weather-row[data-weather-palette="clear-day"]::after {
+  background: none;
+}
+#weatherList .weather-row[data-weather-palette="clear-day"] :is(
+  .weather-row-city, .weather-row-meta, .weather-row-cond, .weather-row-insight,
+  .weather-row-hl, .weather-row-updated, .weather-row-temp
+) {
+  color: inherit !important;
+  text-shadow: none !important;
+}
+#weatherList .weather-row[data-weather-palette="clear-day"]:focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: -4px;
+}
 .weather-home[data-weather-palette="clear-night"]::before,
 .weather-list .weather-row[data-weather-palette="clear-night"]::before {
   background-size: auto, 89px 83px, 137px 113px, 177px 135px;
