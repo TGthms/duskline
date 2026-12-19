@@ -5,6 +5,7 @@
   if (!W) return;
   W.factories.pushNotifications = function (deps) {
     const KEY = 'duskline-push-settings-v2';
+    const PROMO_KEY = 'duskline-push-promo-dismissed';
     const defaults = {
       version: 3,
       severity: 'all',
@@ -25,6 +26,7 @@
       busy = false,
       message = '',
       deliveryMessage = '',
+      deliveryFailed = false,
       phase = 'off',
       timer,
       checkedAt = 0,
@@ -32,7 +34,8 @@
       controlId = 0,
       queuedReconcile = null,
       settingsDraft = null,
-      enrollmentPending = false;
+      enrollmentPending = false,
+      promoDismissed = false;
     let state = {
       enabled: false,
       follow: true,
@@ -55,6 +58,9 @@
             quiet: { ...defaults.quiet },
           },
         };
+    } catch {}
+    try {
+      promoDismissed = localStorage.getItem(PROMO_KEY) === '1';
     } catch {}
     function supported() {
       return !!(
@@ -183,7 +189,6 @@
     }
     function statusText() {
       if (message) return message;
-      if (deliveryMessage) return deliveryMessage;
       if (!supported())
         return t(
           'unsupported',
@@ -194,8 +199,30 @@
       if (phase === 'unavailable') return errorText('not_configured');
       if (phase === 'choose' || phase === 'coverage') return errorText(phase);
       if (phase === 'repair') return t('repair', 'Reconnect notifications.');
+      if (deliveryMessage) return deliveryMessage;
       if (phase === 'active') return t('active', 'On · monitoring your selected places');
       return t('off', 'Off');
+    }
+    function mySkyPrompt() {
+      const city = deps.primary();
+      const setup = !state.enabled && !state.endpoint;
+      const available = supported();
+      const denied = available && global.Notification.permission === 'denied';
+      const problem = ['repair', 'error', 'unavailable', 'blocked', 'choose', 'coverage'].includes(phase);
+      const canConnect = available && navigator.onLine;
+      const visible = setup
+        ? !promoDismissed && !!city && countryCode(city) === 'US'
+        : enrollmentPending || ((problem || denied || deliveryFailed) && canConnect);
+      let action = '';
+      if (!denied && canConnect) {
+        if (phase === 'unavailable' || (!setup && phase === 'error')) action = 'sync';
+        else if (state.enabled && ['repair', 'blocked'].includes(phase)) action = 'reconnect';
+        else if (state.enabled && ['choose', 'coverage'].includes(phase)) action = 'settings';
+        else if (phase === 'active' && deliveryFailed) action = 'test';
+        else if (setup && config?.available) action = 'subscribe';
+      }
+      if (setup && !available) action = 'install';
+      return { city, setup, visible, action, denied, available };
     }
     function paint() {
       for (const view of views) {
@@ -204,21 +231,27 @@
           continue;
         }
         if (view.subscribe) {
-          const city = deps.primary();
-          const enrolled = state.enabled && state.synced && !enrollmentPending
-            && !['repair', 'blocked'].includes(phase) && global.Notification?.permission !== 'denied';
-          view.root.hidden = !view.visible() || !city || countryCode(city) !== 'US' || !!enrolled;
+          const { city, setup, visible, action, denied, available } = mySkyPrompt();
+          view.root.hidden = !view.visible() || !visible;
           view.caption.textContent = state.enabled && !state.follow
             ? t('places', 'Monitored places')
-            : t('cityAlerts', 'Weather alerts for {place}').replace('{place}', city ? deps.cityName(city) : '');
-          view.subscribe.textContent = state.enabled
-            ? t('title', 'Notifications')
-            : !supported()
-              ? deps.t('weather.install', 'Install duskline')
-              : t('subscribe', 'Subscribe');
-          view.status.hidden = !state.enabled && phase === 'off' && !busy && !message;
+            : city ? t('cityAlerts', 'Weather alerts for {place}').replace('{place}', deps.cityName(city)) : '';
+          view.caption.hidden = !view.caption.textContent;
+          view.subscribe.hidden = !action;
+          view.subscribe.textContent = {
+            install: deps.t('weather.install', 'Install duskline'),
+            settings: t('title', 'Notifications'),
+            subscribe: t('subscribe', 'Subscribe'),
+          }[action] || deps.t('weather.retry', 'Retry');
+          view.dismiss.textContent = deps.t('weather.later', 'Later');
+          view.footer.hidden = !setup;
+          view.status.hidden = setup && phase === 'off' && !busy && !message && !denied && available;
+          view.status.textContent = denied ? errorText('denied') : statusText();
+          const description = [view.status.hidden ? '' : view.status.id, action === 'subscribe' ? view.disclosure.id : ''];
+          view.subscribe.setAttribute('aria-describedby', description.filter(Boolean).join(' '));
+        } else {
+          view.status.textContent = statusText();
         }
-        view.status.textContent = statusText();
         if (view.subscribe) {
           view.root.querySelector('strong').textContent = t('enable', 'Weather notifications');
           view.root.querySelector('summary').textContent = deps.t('legal.privacyLink', 'Privacy Policy');
@@ -394,13 +427,14 @@
       if (busy) return;
       message = '';
       deliveryMessage = '';
+      deliveryFailed = false;
       try {
         desired(draft);
         token();
         persist();
       } catch (e) {
         message = errorText(e);
-        phase = 'error';
+        phase = state.enabled && ['choose', 'coverage'].includes(e.message) ? e.message : 'error';
         paint();
         return;
       }
@@ -414,14 +448,21 @@
       busy = true;
       pendingEnabled = true;
       paint();
+      let browserPending = false;
       try {
         const permission =
           Notification.permission === 'default'
             ? Notification.requestPermission()
             : Promise.resolve(Notification.permission);
-        if ((await permission) !== 'granted') throw Error('denied');
+        const result = await permission;
+        if (result === 'default') {
+          phase = state.enabled ? 'repair' : 'off';
+          return;
+        }
+        if (result !== 'granted') throw Error('denied');
         state = { ...state, ...structuredClone(draft), enabled: true };
         persist();
+        browserPending = true;
         const reg = await registration();
         let sub = await bounded(reg.pushManager.getSubscription());
         if (sub && !matchesKey(sub)) {
@@ -439,6 +480,7 @@
               ),
             }),
           );
+        browserPending = false;
         if (state.endpoint && state.endpoint !== sub.endpoint) await removeServer();
         state.endpoint = sub.endpoint;
         persist();
@@ -446,7 +488,8 @@
         remote = await request('status', identity());
         if (afterEnabled) await afterEnabled();
       } catch (e) {
-        phase = e.message === 'denied' ? 'blocked' : 'error';
+        if (e.message === 'denied') phase = 'blocked';
+        else phase = browserPending ? 'repair' : 'error';
         message = errorText(e);
       } finally {
         pendingEnabled = null;
@@ -456,6 +499,7 @@
     async function disable() {
       if (busy) return;
       deliveryMessage = '';
+      deliveryFailed = false;
       state.enabled = false;
       // Storage failure must never prevent stopping browser/server delivery.
       let storageFailure;
@@ -495,6 +539,7 @@
     async function save(draft) {
       if (busy) return;
       deliveryMessage = '';
+      deliveryFailed = false;
       try {
         if (state.enabled) desired(draft);
         state = { ...state, ...structuredClone(draft) };
@@ -589,6 +634,7 @@
           message: t('testBody', 'Notifications are connected on this device.'),
         });
         deliveryMessage = t('testAccepted', 'Test accepted by the push service. Check your device for the notification.');
+        deliveryFailed = false;
         try {
           remote = await request('status', identity());
         } catch {
@@ -596,10 +642,30 @@
         }
         return true;
       } catch (e) {
+        deliveryFailed = true;
         deliveryMessage = e.message === 'delivery_failed'
           ? t('testFailed', 'The test could not be sent. Try again.') : errorText(e);
         return false;
       }
+    }
+    async function testConnection() {
+      if (busy || phase !== 'active') return;
+      busy = true;
+      message = '';
+      deliveryMessage = '';
+      paint();
+      try {
+        return await sendTest();
+      } finally {
+        finishOperation();
+      }
+    }
+    function savedDraft() {
+      return {
+        follow: state.follow,
+        selected: state.selected.slice(),
+        preferences: structuredClone(state.preferences),
+      };
     }
     function privacyText() {
       return t(
@@ -619,48 +685,62 @@
       const copy = element('div', 'weather-push-enroll-copy'),
         caption = element('p'),
         button = element('button', 'weather-btn weather-push-subscribe'),
+        dismiss = element('button', 'weather-btn weather-push-dismiss'),
         status = element('p', 'weather-push-enroll-status');
       copy.append(element('strong', '', t('enable', 'Weather notifications')), caption);
       button.type = 'button';
+      dismiss.type = 'button';
       status.id = 'weatherPushEnrollStatus';
       status.setAttribute('role', 'status');
       const privacy = element('details', 'weather-push-enroll-privacy'),
+        footer = element('div', 'weather-push-enroll-footer'),
         disclosure = privacyDisclosure();
       privacy.append(element('summary', '', deps.t('legal.privacyLink', 'Privacy Policy')), disclosure);
-      button.setAttribute('aria-describedby', status.id + ' ' + disclosure.id);
-      button.addEventListener('click', () => {
-        if (state.enabled || phase === 'blocked' || phase === 'unavailable') {
-          options.openSettings();
-        } else if (!supported()) {
-          options.install();
-        } else {
-          settingsDraft = null;
-          const startingFocus = document.activeElement;
-          enrollmentPending = true;
-          enable({ follow: true, selected: [], preferences: structuredClone(state.preferences) }, async () => {
-            const accepted = await sendTest();
-            const hint = t('manageHint', 'Manage alerts or unsubscribe in Settings → Notifications.');
-            options.notify((accepted ? '' : deliveryMessage + ' ') + hint, accepted ? undefined : 'error');
-          }).finally(() => {
-            const restoreFocus = root.contains(document.activeElement) || document.activeElement === document.body || document.activeElement === startingFocus;
-            enrollmentPending = false;
-            paint();
-            if (restoreFocus && root.hidden && options.visible()) options.focusAfter();
-          });
+      footer.append(privacy, dismiss);
+      button.addEventListener('click', async () => {
+        const { action } = mySkyPrompt();
+        if (busy || !action) return;
+        if (action === 'install') return options.install();
+        if (action === 'settings') return options.openSettings();
+        const startingFocus = document.activeElement;
+        try {
+          if (action === 'sync') await reconcile(true);
+          if (action === 'reconnect') await enable(savedDraft());
+          if (action === 'test' && (await testConnection())) options.notify(deliveryMessage);
+          if (action === 'subscribe') {
+            settingsDraft = null;
+            enrollmentPending = true;
+            await enable({ follow: true, selected: [], preferences: structuredClone(state.preferences) }, async () => {
+              const accepted = await sendTest();
+              const hint = t('manageHint', 'Manage alerts or unsubscribe in Settings → Notifications.');
+              options.notify((accepted ? '' : deliveryMessage + ' ') + hint, accepted ? undefined : 'error');
+            });
+          }
+        } finally {
+          const currentFocus = document.activeElement;
+          const restoreFocus = root.contains(currentFocus) || currentFocus === document.body || currentFocus === startingFocus;
+          enrollmentPending = false;
+          paint();
+          if (restoreFocus && options.visible()) {
+            if (root.hidden || button.hidden) options.focusAfter();
+            else button.focus({ preventScroll: true });
+          }
         }
       });
-      root.append(copy, button, status, privacy);
-      views.add({ root, status, caption, subscribe: button, disclosure, visible: options.visible });
+      dismiss.addEventListener('click', () => {
+        promoDismissed = true;
+        try {
+          localStorage.setItem(PROMO_KEY, '1');
+        } catch {}
+        paint();
+        options.focusAfter();
+      });
+      root.append(copy, button, status, footer);
+      views.add({ root, status, caption, subscribe: button, dismiss, footer, disclosure, visible: options.visible });
       paint();
     }
     function mountSettings(root) {
-      const draft =
-        settingsDraft ||
-        (settingsDraft = {
-          follow: state.follow,
-          selected: state.selected.slice(),
-          preferences: structuredClone(state.preferences),
-        });
+      const draft = settingsDraft || (settingsDraft = savedDraft());
       const container = element('section', 'weather-push-settings'),
         status = element('p', 'weather-push-status');
       status.setAttribute('role', 'status');
@@ -772,18 +852,7 @@
               : reconcile(true)
             : disable(),
       );
-      test.addEventListener('click', async () => {
-        if (busy) return;
-        busy = true;
-        message = '';
-        deliveryMessage = '';
-        paint();
-        try {
-          await sendTest();
-        } finally {
-          finishOperation();
-        }
-      });
+      test.addEventListener('click', testConnection);
       actions.append(saveButton, retry, test);
       container.append(
         actions,
@@ -808,11 +877,13 @@
     function init() {
       if (supported()) reconcile();
       global.addEventListener('online', () => reconcile(true));
-      global.addEventListener('pageshow', () => {
-        if (Date.now() - checkedAt > 60000) reconcile();
-      });
+      global.addEventListener('offline', paint);
+      const checkOnForeground = () => {
+        if (phase === 'blocked' || Date.now() - checkedAt > 60000) reconcile();
+      };
+      global.addEventListener('pageshow', checkOnForeground);
       document.addEventListener('visibilitychange', () => {
-        if (document.visibilityState === 'visible' && Date.now() - checkedAt > 60000) reconcile();
+        if (document.visibilityState === 'visible') checkOnForeground();
       });
       navigator.serviceWorker?.addEventListener('message', (event) => {
         if (event.data?.type === 'PUSH_SUBSCRIPTION_CHANGED') reconcile(true);

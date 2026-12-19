@@ -42,7 +42,7 @@ async function fixtures(
       );
       if (savedSettings && !localStorage.getItem('duskline-push-settings-v2'))
         localStorage.setItem('duskline-push-settings-v2', JSON.stringify(savedSettings));
-      window.__push = { sub: null, permissionCalls: 0, unsubscribes: 0 };
+      window.__push = { sub: null, permissionCalls: 0, unsubscribes: 0, subscribeCalls: 0, failSubscribe: false };
       window.Notification = {
         permission,
         requestPermission() {
@@ -54,6 +54,8 @@ async function fixtures(
       const manager = {
         getSubscription: async () => window.__push.sub,
         subscribe: async () => {
+          window.__push.subscribeCalls++;
+          if (window.__push.failSubscribe) throw new Error('Browser push service is unavailable');
           const sub = {
             endpoint: 'https://web.push.apple.com/Q/test',
             toJSON: () => ({
@@ -685,8 +687,9 @@ test('My Sky subscription respects coverage and denied permissions without claim
   const f = await fixtures(page, { permission: 'denied' });
   await page.goto('/');
   const enroll=page.locator('#weatherPushEnroll');
-  await enroll.getByRole('button', {name:'Subscribe', exact:true}).click();
   await expect(enroll.getByRole('status')).toContainText('blocked');
+  await expect(enroll.getByRole('button', {name:'Subscribe', exact:true})).toBeHidden();
+  expect(await page.evaluate(() => window.__push.permissionCalls)).toBe(0);
   expect(f.calls.some(c=>c.path==='subscribe')).toBe(false);
   expect(f.calls.some(c=>c.path==='test')).toBe(false);
   await expect(enroll).toBeVisible();
@@ -694,23 +697,126 @@ test('My Sky subscription respects coverage and denied permissions without claim
   await expect(enroll).toBeHidden();
 });
 
+test('My Sky dismisses notification setup across reload and leaves Settings available @core', async ({ page }) => {
+  await fixtures(page);
+  await page.setViewportSize({ width: 320, height: 780 });
+  await page.goto('/');
+  const enroll = page.locator('#weatherPushEnroll');
+  const dismiss = enroll.getByRole('button', { name: 'Later' });
+  await expect(dismiss).toBeVisible();
+  expect(await enroll.evaluate((element) => element.scrollWidth)).toBeLessThanOrEqual(
+    await enroll.evaluate((element) => element.clientWidth),
+  );
+  await dismiss.focus();
+  await dismiss.press('Enter');
+  await expect(enroll).toBeHidden();
+  await expect(page.locator('#weatherUnitsBtn')).toBeFocused();
+  await page.reload();
+  await expect(enroll).toBeHidden();
+  await settings(page);
+  await expect(page.locator('.weather-push-toggle')).not.toBeChecked();
+});
 
-test('a failed automatic connection test keeps enrollment and exposes recovery in settings', async ({ page }) => {
+test('My Sky reconnects directly with the saved monitoring rules after setup was dismissed @core', async ({ page }) => {
+  const f = await fixtures(page, { permission: 'default', savedSettings: {
+    enabled: true, follow: false, selected: ['40.71,-74.01'], endpoint: 'https://web.push.apple.com/Q/test',
+    capability: 'A'.repeat(43), synced: 'previous',
+    preferences: { version: 3, severity: 'extreme', categories: ['flood'], updates: false },
+  } });
+  await page.addInitScript(() => {
+    localStorage.setItem('duskline-push-promo-dismissed', '1');
+    window.Notification.requestPermission = () => {
+      window.__push.gesture = navigator.userActivation?.isActive;
+      window.Notification.permission = 'granted';
+      return Promise.resolve('granted');
+    };
+  });
+  await page.goto('/');
+  const enroll = page.locator('#weatherPushEnroll');
+  await expect(enroll.getByRole('status')).toContainText('Reconnect notifications');
+  await expect(enroll.getByRole('button', { name: 'Later' })).toBeHidden();
+  await enroll.getByRole('button', { name: 'Retry' }).click();
+  await expect(enroll).toBeHidden();
+  await expect(page.locator('#weatherUnitsBtn')).toBeFocused();
+  await expect(page.locator('#weatherSheet')).toBeHidden();
+  expect(await page.evaluate(() => window.__push.gesture)).toBe(true);
+  expect(f.calls.filter((c) => c.path === 'subscribe')).toHaveLength(1);
+  const body = f.calls.find((c) => c.path === 'subscribe').body;
+  expect(body.locations.map((p) => p.name)).toEqual(['New York']);
+  expect(body.preferences).toMatchObject({ severity: 'extreme', categories: ['flood'], updates: false });
+});
+
+test('My Sky retries a failed server enrollment without a second browser subscription', async ({ page }) => {
+  const f = await fixtures(page);
+  f.failSubscribe(true);
+  await page.goto('/');
+  const enroll = page.locator('#weatherPushEnroll');
+  await enroll.getByRole('button', { name: 'Subscribe' }).click();
+  await expect(enroll.getByRole('status')).toContainText('Could not connect');
+  const before = await page.evaluateHandle(() => window.__push.sub);
+  f.failSubscribe(false);
+  await enroll.getByRole('button', { name: 'Retry' }).click();
+  await expect(enroll).toBeHidden();
+  await expect(page.locator('#weatherSheet')).toBeHidden();
+  expect(await before.evaluate((subscription) => subscription === window.__push.sub)).toBe(true);
+  expect(f.records.size).toBe(1);
+});
+
+test('the first My Sky retry repairs a failed browser subscription', async ({ page }) => {
+  const f = await fixtures(page);
+  await page.goto('/');
+  await page.evaluate(() => { window.__push.failSubscribe = true; });
+  const enroll = page.locator('#weatherPushEnroll');
+  await enroll.getByRole('button', { name: 'Subscribe' }).click();
+  await expect(enroll.getByRole('status')).toContainText('Could not connect');
+  expect(f.calls.filter((c) => c.path === 'subscribe')).toHaveLength(0);
+  await page.evaluate(() => { window.__push.failSubscribe = false; });
+  await enroll.getByRole('button', { name: 'Retry' }).click();
+  await expect(enroll).toBeHidden();
+  await expect(page.locator('#weatherSheet')).toBeHidden();
+  expect(await page.evaluate(() => window.__push.subscribeCalls)).toBe(2);
+  expect(f.calls.filter((c) => c.path === 'subscribe')).toHaveLength(1);
+});
+
+test('a failed automatic connection test keeps enrollment and offers an inline retry', async ({ page }) => {
   const f = await fixtures(page);
   f.failTest(true);
   await page.goto('/');
-  await page.locator('#weatherPushEnroll .weather-push-subscribe').click();
-  await expect(page.locator('#weatherPushEnroll')).toBeHidden();
+  const enroll = page.locator('#weatherPushEnroll');
+  await enroll.getByRole('button', { name: 'Subscribe' }).click();
+  await expect(enroll.getByRole('status')).toContainText('The test could not be sent');
   await expect(page.locator('#weatherToast')).toContainText('The test could not be sent');
   await expect(page.locator('#weatherToast')).toContainText('Settings → Notifications');
   expect(f.calls.filter(c => c.path === 'test')).toHaveLength(1);
   expect(f.records.size).toBe(1);
-  await settings(page);
-  await expect(page.locator('.weather-push-toggle')).toBeChecked();
-  await expect(page.locator('.weather-push-status')).toContainText('The test could not be sent');
   f.failTest(false);
-  await page.getByRole('button', {name:'Send test notification', exact:true}).click();
-  await expect(page.locator('.weather-push-status')).toContainText('Test accepted');
+  await enroll.getByRole('button', { name: 'Retry' }).click();
+  await expect(enroll).toBeHidden();
+  await expect(page.locator('#weatherToast')).toContainText('Test accepted');
+  await expect(page.locator('#weatherSheet')).toBeHidden();
+  expect(f.calls.filter((c) => c.path === 'test')).toHaveLength(2);
+  expect(f.calls.filter((c) => c.path === 'subscribe')).toHaveLength(1);
+});
+
+test('a coverage change replaces a failed test retry with monitored place settings', async ({ page }) => {
+  const f = await fixtures(page);
+  f.failTest(true);
+  await page.goto('/');
+  const enroll = page.locator('#weatherPushEnroll');
+  await enroll.getByRole('button', { name: 'Subscribe' }).click();
+  await expect(enroll.getByRole('button', { name: 'Retry' })).toBeEnabled();
+  await page.evaluate(async () => {
+    localStorage.setItem('duskline-weather-favorites', JSON.stringify([
+      { name: 'Paris', lat: 48.85, lon: 2.35, country_code: 'FR', tz: 'Europe/Paris' },
+    ]));
+    localStorage.setItem('duskline-weather-greeting-source', 'city:48.850,2.350');
+    await window.DusklineWeather.pushNotifications.reconcile();
+  });
+  await expect(enroll.getByRole('status')).toContainText('US places only');
+  await expect(enroll.getByRole('button', { name: 'Retry' })).toBeHidden();
+  await enroll.getByRole('button', { name: 'Notifications', exact: true }).click();
+  await expect(page.getByRole('group', { name: 'Monitored places' })).toBeVisible();
+  expect(f.calls.filter((c) => c.path === 'test')).toHaveLength(1);
 });
 
 for (const scheme of ['light','dark']) test('My Sky subscribe hover and focus retain readable text in '+scheme, async ({ page }) => {
