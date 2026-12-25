@@ -2,16 +2,30 @@
 
 from datetime import datetime, timedelta, timezone
 import json
+from time import sleep
+from urllib.error import HTTPError, URLError
 from urllib.request import Request, urlopen
 
 
 BASE = "https://dusklineweather.pages.dev/api/map-tiles/v1/"
 HOUR_KEY = "%Y%m%d%H"
+ATTEMPTS = 3
 
 
 def public_asset(path):
     request = Request(BASE + path, headers={"User-Agent": "duskline-map-health/1.0"})
-    return urlopen(request, timeout=12)
+    for attempt in range(ATTEMPTS):
+        try:
+            return urlopen(request, timeout=12)
+        except HTTPError as error:
+            # A 4xx means the asset is genuinely missing; only transient
+            # server errors are worth another attempt.
+            if error.code < 500 or attempt == ATTEMPTS - 1:
+                raise
+        except URLError:
+            if attempt == ATTEMPTS - 1:
+                raise
+        sleep(2 * (attempt + 1))
 
 
 def check():
