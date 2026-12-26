@@ -9,7 +9,7 @@ from urllib.request import Request, urlopen
 
 BASE = "https://dusklineweather.pages.dev/api/map-tiles/v1/"
 HOUR_KEY = "%Y%m%d%H"
-ATTEMPTS = 3
+ATTEMPTS = 5
 
 
 def public_asset(path):
@@ -25,7 +25,9 @@ def public_asset(path):
         except URLError:
             if attempt == ATTEMPTS - 1:
                 raise
-        sleep(2 * (attempt + 1))
+        # Back off exponentially: transient 503 bursts from the CDN have
+        # outlasted a few seconds, so spread attempts over about a minute.
+        sleep(2 ** (attempt + 1))
 
 
 def check():
