@@ -199,7 +199,6 @@
   const mySkySearchBtn = $('weatherMySkySearch');
   const greetingTitleEl = $('weatherGreeting');
   const greetingTextEl = $('weatherGreetingText');
-  const greetingSizerEl = $('weatherGreetingSizer');
   const greetingPlaceBtn = $('weatherGreetingPlace');
   const weatherModeSwitchEl = $('weatherModeSwitch');
   const modeButtons = Array.from(document.querySelectorAll('[data-weather-mode]'));
@@ -306,8 +305,6 @@
   let selectingGreetingPlace = false;
   let greetingBoundaryTimer = 0;
   let lastGreetingText = '';
-  let greetingTypeTimer = 0;
-  let greetingTypeGeneration = 0;
   let detailInsightTimer = 0;
   let detailInsightGeneration = 0;
   let lastDetailInsightKey = '';
@@ -2332,222 +2329,29 @@
     }
     return '';
   }
-  function finishGreetingTyping(text) {
-    window.clearTimeout(greetingTypeTimer);
-    greetingTypeGeneration++;
-    const finalText = text == null ? lastGreetingText : String(text);
-    if (finalText) {
-      lastGreetingText = finalText;
-      if (greetingTitleEl) greetingTitleEl.setAttribute('aria-label', finalText);
-      if (greetingSizerEl) greetingSizerEl.textContent = finalText;
-      if (greetingTextEl) greetingTextEl.textContent = finalText;
-      if (greetingTitleEl) {
-        greetingTitleEl.removeAttribute('data-typing');
-        greetingTitleEl.removeAttribute('data-font-preparing');
-      }
-    }
+  function cancelGreetingReveal() {
+    greetingTitleEl?.classList.remove('wx-greeting-reveal');
   }
-  function prepareTypewriter(element, fullText, direction) {
-    const style = getComputedStyle(element);
-    const ink = style.color;
-    const shadow = style.textShadow;
-    const segmenter = typeof Intl.Segmenter === 'function'
-      ? new Intl.Segmenter(lang(), { granularity: 'grapheme' }) : null;
-    const wordSegmenter = typeof Intl.Segmenter === 'function'
-      ? new Intl.Segmenter(lang(), { granularity: 'word' }) : null;
-    const splitGraphemes = function (text) {
-      return segmenter
-        ? Array.from(segmenter.segment(text), part => part.segment)
-        : Array.from(text);
-    };
-    const runs = [];
-    let prefix = '';
-    const tokens = wordSegmenter
-      ? Array.from(wordSegmenter.segment(fullText))
-      : (fullText.match(/\s+|\S+/gu) || []).map(function (text) {
-          return { segment: text, isWordLike: !/^\s+$/u.test(text) };
-        });
-    for (let i = 0; i < tokens.length; i++) {
-      const token = tokens[i];
-      const text = token.segment;
-      if (/^\s+$/u.test(text)) {
-        runs.push({ text, whitespace: true });
-        continue;
-      }
-      if (token.isWordLike === false) {
-        const previous = runs[runs.length - 1];
-        const next = tokens[i + 1];
-        const hasSpaceBefore = previous && previous.whitespace;
-        const hasSpaceAfter = next && /^\s+$/u.test(next.segment);
-        // Keep spaced punctuation (em dashes, middle dots, and similar separators)
-        // between its original spaces. Folding it into the next word moves the mark
-        // and drops the space after it in the typewriter DOM.
-        if (hasSpaceBefore && hasSpaceAfter) {
-          runs.push({ text, whitespace: false });
-          continue;
-        }
-        if (previous && !previous.whitespace) previous.text += text;
-        else prefix += text;
-        continue;
-      }
-      const cjk = /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Hangul}]/u.test(text);
-      const pieces = cjk ? splitGraphemes(text) : [text];
-      if (prefix && pieces.length) {
-        pieces[0] = prefix + pieces[0];
-        prefix = '';
-      }
-      pieces.forEach(piece => runs.push({ text: piece, whitespace: false }));
-    }
-    if (prefix) {
-      const previous = runs[runs.length - 1];
-      if (previous && !previous.whitespace) previous.text += prefix;
-      else runs.push({ text: prefix, whitespace: false });
-    }
-    const glyphs = [];
-    const measurements = [];
-    const fragment = document.createDocumentFragment();
-    for (const run of runs) {
-      const chars = splitGraphemes(run.text);
-      if (run.whitespace) {
-        fragment.appendChild(document.createTextNode(run.text));
-        chars.forEach(() => glyphs.push(null));
-        continue;
-      }
-      const word = document.createElement('span');
-      word.className = 'weather-typewriter-word';
-      word.setAttribute('aria-hidden', 'true');
-      word.dataset.text = run.text;
-      word.style.setProperty('--wx-typewriter-ink', ink);
-      word.style.setProperty('--wx-typewriter-shadow', shadow);
-      word.style.setProperty('--wx-typewriter-clip', direction === 'rtl'
-        ? 'inset(0 0 0 100%)' : 'inset(0 100% 0 0)');
-      word.textContent = run.text;
-      fragment.appendChild(word);
-      const textNode = word.firstChild;
-      let offset = 0;
-      for (const char of chars) {
-        offset += char.length;
-        glyphs.push(null);
-        measurements.push({ index: glyphs.length - 1, word, textNode, offset });
-      }
-    }
-    element.replaceChildren(fragment);
-    const wordRects = new Map();
-    measurements.forEach(function (measurement) {
-      const range = document.createRange();
-      range.setStart(measurement.textNode, 0);
-      range.setEnd(measurement.textNode, measurement.offset);
-      const rangeRect = range.getBoundingClientRect();
-      let wordRect = wordRects.get(measurement.word);
-      if (!wordRect) {
-        wordRect = measurement.word.getBoundingClientRect();
-        wordRects.set(measurement.word, wordRect);
-      }
-      const width = direction === 'rtl'
-        ? Math.max(0, wordRect.right - rangeRect.left)
-        : Math.max(0, rangeRect.right - wordRect.left);
-      glyphs[measurement.index] = { word: measurement.word, width, direction };
-    });
-    return glyphs;
+  function onGreetingAnimationDone(event) {
+    if (event.animationName === 'wx-greeting-reveal') cancelGreetingReveal();
   }
-  function revealTypewriterGlyph(glyph) {
-    if (!glyph) return null;
-    const width = glyph.width.toFixed(2) + 'px';
-    glyph.word.style.setProperty('--wx-typewriter-clip', glyph.direction === 'rtl'
-      ? `inset(0 0 0 calc(100% - ${width}))`
-      : `inset(0 calc(100% - ${width}) 0 0)`);
-    return { rect: glyph.word.getBoundingClientRect(), width: glyph.width, direction: glyph.direction };
-  }
-  function waitForGreetingFont(element, text) {
-    if (!document.fonts || typeof document.fonts.load !== 'function') return null;
-    const style = getComputedStyle(element);
-    const font = style.font || [style.fontStyle, style.fontWeight, style.fontSize, style.fontFamily].join(' ');
-    let loading;
-    try {
-      loading = typeof window.__dusklineLoadGreetingFont === 'function'
-        ? window.__dusklineLoadGreetingFont(font, text)
-        : document.fonts.load(font, text);
-    } catch (error) {
-      return Promise.resolve(false);
-    }
-    let timeout;
-    const expired = new Promise(function (resolve) {
-      timeout = window.setTimeout(function () { resolve(false); }, 1200);
-    });
-    return Promise.race([
-      Promise.resolve(loading).then(function () { return true; }, function () { return false; }),
-      expired
-    ]).then(function (ready) {
-      window.clearTimeout(timeout);
-      return ready;
-    });
-  }
-  function typeGreeting(fullText, animate) {
-    if (animate) {animate = !greetingAnimated;greetingAnimated=true;}
-    if (!greetingTitleEl || !greetingTextEl) return;
-    if (fullText === lastGreetingText) return;
-    const wasTyping = greetingTitleEl.hasAttribute('data-typing');
-    window.clearTimeout(greetingTypeTimer);
-    const generation = ++greetingTypeGeneration;
+  greetingTextEl?.addEventListener('animationend', onGreetingAnimationDone);
+  greetingTextEl?.addEventListener('animationcancel', onGreetingAnimationDone);
+
+  function renderGreeting(fullText, animate) {
+    if (!greetingTitleEl || !greetingTextEl || fullText === lastGreetingText) return;
+    cancelGreetingReveal();
     lastGreetingText = fullText;
+    // Keep the whole sentence in normal flow for font swaps, wrapping, and
+    // bidirectional shaping, with its accessible name available immediately.
     greetingTitleEl.setAttribute('aria-label', fullText);
-    if (greetingSizerEl) greetingSizerEl.textContent = fullText;
-    // Forecast data can arrive in stages. If it changes during a reveal, replace
-    // the copy in one frame rather than restarting the typewriter at a new line.
-    if (!animate || !motionFull() || wasTyping) {
-      greetingTextEl.textContent = fullText;
-      greetingTitleEl.removeAttribute('data-typing');
-      greetingTitleEl.removeAttribute('data-font-preparing');
-      return;
-    }
-    const beginTypewriter = function () {
-      if (generation !== greetingTypeGeneration) return;
-      const chars = typeof Intl.Segmenter === 'function'
-        ? Array.from(new Intl.Segmenter(lang(), { granularity: 'grapheme' }).segment(fullText), part => part.segment)
-        : Array.from(fullText);
-      let shown = 0;
-      const interval = Math.min(1400, Math.max(380, chars.length * 26)) / Math.max(1, chars.length);
-      const direction = getComputedStyle(greetingTextEl).direction;
-      const glyphs = prepareTypewriter(greetingTextEl, fullText, direction);
-      greetingTitleEl.style.setProperty('--wx-greeting-caret-x', '0px');
-      greetingTitleEl.style.setProperty('--wx-greeting-caret-y', '0px');
-      greetingTitleEl.setAttribute('data-typing', 'true');
-      greetingTitleEl.removeAttribute('data-font-preparing');
-      const tick = function () {
-        if (generation !== greetingTypeGeneration) return;
-        shown++;
-        const glyphRect = revealTypewriterGlyph(glyphs[shown - 1]);
-        const titleRect = greetingTitleEl.getBoundingClientRect();
-        if (glyphRect) {
-          const caretX = glyphRect.direction === 'rtl'
-            ? glyphRect.rect.right - glyphRect.width - titleRect.left - 2
-            : glyphRect.rect.left + glyphRect.width - titleRect.left + 2;
-          greetingTitleEl.style.setProperty('--wx-greeting-caret-x', Math.max(0, Math.min(caretX, titleRect.width - 2)) + 'px');
-          greetingTitleEl.style.setProperty('--wx-greeting-caret-y', glyphRect.rect.top - titleRect.top + 2 + 'px');
-        }
-        if (shown < chars.length) greetingTypeTimer = window.setTimeout(tick, interval);
-        else { greetingTextEl.textContent = fullText; greetingTitleEl.removeAttribute('data-typing'); }
-      };
-      greetingTypeTimer = window.setTimeout(tick, interval);
-    };
-    const fontReady = waitForGreetingFont(greetingTextEl, fullText);
-    if (!fontReady) {
-      beginTypewriter();
-      return;
-    }
-    // Keep the sentence in layout while its web font settles. Measure glyph widths only
-    // after the font is ready, avoiding first-visit jumps when the fallback is replaced.
     greetingTextEl.textContent = fullText;
-    greetingTitleEl.setAttribute('data-font-preparing', 'true');
-    fontReady.then(function (ready) {
-      if (generation !== greetingTypeGeneration) return;
-      greetingTitleEl.removeAttribute('data-font-preparing');
-      if (ready) beginTypewriter();
-      else {
-        greetingTextEl.textContent = fullText;
-        greetingTitleEl.removeAttribute('data-typing');
-      }
-    });
+    if (!animate || greetingAnimated) return;
+    greetingAnimated = true;
+    if (motionFull() && isPageActive() && !isDetailShowingOrOpening()
+        && !document.documentElement.classList.contains('wx-sheet-open')) {
+      greetingTitleEl.classList.add('wx-greeting-reveal');
+    }
   }
   function typeDetailInsight(element, text, city) {
     if (!element) return;
@@ -2649,7 +2453,7 @@
       fullText = greet + t('weather.greeting.separator', '. ')
         + t('weather.greeting.horizon' + choice, horizonFallbacks[choice]);
     }
-    typeGreeting(fullText, animateGreeting);
+    renderGreeting(fullText, animateGreeting);
     const manage=document.getElementById('weatherManagePlaces');
     if(manage) manage.hidden=weatherMode !== 'my-sky' || !greetingSourceOptions().length;
     if (greetingPlaceBtn) {
@@ -2843,8 +2647,8 @@
 
   function onPageActivityChange() {
     detailEl?.classList.toggle('wx-page-hidden', document.hidden);
+    cancelGreetingReveal();
     if (isPageActive()) {
-      finishGreetingTyping();
       if (openCity && openCity.weather && isDetailShowingOrOpening()
           && skyApi.resumeStormFx) skyApi.resumeStormFx(detailFx);
       scheduleAutoRefresh();
@@ -2854,7 +2658,6 @@
         refresh(true, { quiet: true, reason: 'resume' });
       }
     } else {
-      finishGreetingTyping();
       clearAutoRefresh();
       if (skyApi.pauseStormFx) skyApi.pauseStormFx(detailFx);
     }
@@ -5839,7 +5642,6 @@
   });
 
   // Pause auto-refresh when tab/page is not active; resume (+ stale refresh) when active
-  window.addEventListener('resize', function () { finishGreetingTyping(); });
   window.addEventListener('online', function () {
     if (isPageActive()) refresh(true, { quiet: true, reason: 'reconnect' });
   });
@@ -5899,7 +5701,7 @@
       return;
     }
     if (type === 'motion') {
-      finishGreetingTyping();
+      cancelGreetingReveal();
       applyAmbientPageSky();
       if (openCity && openCity.weather && isDetailVisible()) openDetail(openCity);
       return;

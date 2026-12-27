@@ -4458,7 +4458,6 @@ html[data-motion-effective="off"] .weather-sheet.wx-sheet-light .weather-sheet-p
   margin: 2px 0 16px;
 }
 .weather-greeting-title {
-  position: relative;
   width: 100%;
   margin: 0;
   color: #fff;
@@ -4471,39 +4470,13 @@ html[data-motion-effective="off"] .weather-sheet.wx-sheet-light .weather-sheet-p
 .weather-greeting-text {
   display: block;
   white-space: normal;
+  overflow-wrap: anywhere;
 }
-.weather-greeting-title[data-font-preparing="true"] .weather-greeting-text { visibility: hidden; }
-.weather-greeting-sizer { position: absolute; visibility: hidden; pointer-events: none; }
-.weather-typewriter-word {
-  position: relative;
-  display: inline-block;
-  white-space: nowrap;
-  color: transparent;
-  text-shadow: none;
+html:not(.weather-detail-open, .weather-map-open, .wx-sheet-open) .wx-greeting-reveal .weather-greeting-text {
+  animation: wx-greeting-reveal 180ms ease-out;
 }
-.weather-typewriter-word::before {
-  content: attr(data-text);
-  position: absolute;
-  inset: 0 auto auto 0;
-  color: var(--wx-typewriter-ink, currentColor);
-  text-shadow: var(--wx-typewriter-shadow, none);
-  white-space: nowrap;
-  clip-path: var(--wx-typewriter-clip, inset(0 100% 0 0));
-  pointer-events: none;
-}
-.weather-greeting-title[data-typing="true"]::after {
-  content: '';
-  position: absolute;
-  left: var(--wx-greeting-caret-x, 0px);
-  top: var(--wx-greeting-caret-y, 0px);
-  width: .075em;
-  height: .82em;
-  background: currentColor;
-  animation: wx-greeting-caret 1s steps(2, jump-none) infinite;
-}
-@keyframes wx-greeting-caret { 50% { opacity: 0; } }
-@media (prefers-reduced-motion: reduce) {
-  .weather-greeting-title[data-typing="true"]::after { animation: none; }
+@keyframes wx-greeting-reveal {
+  from { opacity: .35; }
 }
 .weather-greeting-place {
   padding: 2px 0;

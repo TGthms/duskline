@@ -689,7 +689,9 @@ test('detail actions stay in the top right and the footer uses the current year'
   expect(sheetSpacing).toBeGreaterThanOrEqual(20);
 });
 
-test('My Sky checking copy is immediate and the completed forecast types in', async ({ page }) => {
+test('My Sky checking copy and completed forecast each expose a complete greeting', async ({ page }) => {
+  // Compact My Sky puts the city heading and loading status inside the forecast.
+  await page.setViewportSize({ width: 1024, height: 800 });
   await page.addInitScript(() => {
     localStorage.setItem('duskline-weather-mode', 'my-sky');
     localStorage.setItem('duskline-motion', 'full');
@@ -699,68 +701,52 @@ test('My Sky checking copy is immediate and the completed forecast types in', as
     }));
   });
   await stubWeather(page, null);
+  let releaseForecast;
+  const forecastGate = new Promise(resolve => { releaseForecast = resolve; });
   await page.route(/api\.open-meteo\.com/, async route => {
-    await new Promise(resolve => setTimeout(resolve, 1500));
+    await forecastGate;
     await route.fallback();
   });
   await page.goto('/');
   const heading = page.locator('#weatherGreeting');
-  await expect(heading).toHaveAttribute('aria-label', /checking the weather/i);
-  await expect(heading).not.toHaveAttribute('data-typing', 'true');
-  await expect(heading).toHaveAttribute('data-typing', 'true', { timeout: 15000 });
-  const readGreetingState = () => heading.evaluate((el) => {
-    const text = document.querySelector('#weatherGreetingText');
-    return {
-      label: el.getAttribute('aria-label'),
-      text: text ? text.textContent : null,
-      typing: el.hasAttribute('data-typing')
-    };
-  });
-  const initialState = await readGreetingState();
-  expect(initialState.label).toContain('Boston');
-  expect(initialState.text).toBe(initialState.label);
-  const measure = () => page.locator('#weatherGreetingText').evaluate(node => ({
-    height: node.getBoundingClientRect().height,
-    words: Array.from(node.querySelectorAll('.weather-typewriter-word'), word => ({
-      top: word.getBoundingClientRect().top,
-      left: word.getBoundingClientRect().left,
-      clip: word.style.getPropertyValue('--wx-typewriter-clip')
-    })),
-    text: node.textContent
-  }));
-  const before = await measure();
-  await page.waitForTimeout(180);
-  const after = await measure();
-  const currentState = await readGreetingState();
-  if (currentState.label === before.text && currentState.typing) {
-    expect(after.height).toBe(before.height);
-    expect(after.words.map(({ top, left }) => ({ top, left }))).toEqual(before.words.map(({ top, left }) => ({ top, left })));
-    expect(after.words.map(word => word.clip)).not.toEqual(before.words.map(word => word.clip));
-  } else {
-    // If enrichment landed during the sample, the new sentence must replace the
-    // old reveal atomically rather than restarting midway through another line.
-    expect(currentState.text).toBe(currentState.label);
-    if (currentState.label !== before.text) expect(currentState.typing).toBe(false);
-  }
-  await expect.poll(async () => {
-    const state = await readGreetingState();
-    return !state.typing && state.label === state.text;
-  }, { timeout: 15000 }).toBe(true);
-  const finalState = await readGreetingState();
-  expect(finalState.text).toBe(finalState.label);
+  const visibleCopy = page.locator('#weatherGreetingText');
+  await expect(heading).toHaveAccessibleName(/checking the weather/i);
+  await expect(visibleCopy).toHaveText(await heading.getAttribute('aria-label'));
+  await expect(visibleCopy).toHaveCSS('opacity', '1');
+  releaseForecast();
+  await expect(heading).toHaveAccessibleName(/^Good (morning|afternoon|evening|night) · Boston$/, { timeout: 15000 });
+  await expect(visibleCopy).toHaveText(await heading.getAttribute('aria-label'));
 });
 
-test('first Horizon greeting keeps its editorial pause after typing', async ({ page }) => {
+test('the first Horizon greeting reveals the full sentence once in Full motion', async ({ page }) => {
   await stubWeather(page, null);
+  await page.addInitScript(() => {
+    window.greetingReveals = [];
+    if (!localStorage.getItem('duskline-motion')) localStorage.setItem('duskline-motion', 'full');
+    document.addEventListener('animationstart', event => {
+      if (event.animationName === 'wx-greeting-reveal') window.greetingReveals.push(event.target.textContent);
+    });
+  });
   await page.goto('/', { waitUntil: 'domcontentloaded' });
-  await expect(page.locator('[data-weather-mode="horizon"]')).toHaveAttribute('aria-pressed', 'true');
   const heading = page.locator('#weatherGreeting');
-  await expect(heading).toHaveAttribute('aria-label', /^Good (morning|afternoon|evening|night) — [a-z]/);
-  await expect(heading).toHaveAttribute('data-typing', 'true', { timeout: 10000 });
-  await expect(heading).not.toHaveAttribute('data-typing', 'true', { timeout: 10000 });
-  const label = await heading.getAttribute('aria-label');
-  const renderedCopy = await page.locator('#weatherGreetingText').textContent();
-  expect(renderedCopy).toBe(label);
+  const visibleCopy = page.locator('#weatherGreetingText');
+  const readReveals = () => page.evaluate(() => window.greetingReveals);
+  const greeting = /^Good (morning|afternoon|evening|night)(?: — |\. ).+/;
+  await expect(heading).toHaveAccessibleName(greeting);
+  await expect.poll(readReveals).toEqual([await visibleCopy.textContent()]);
+  await expect(visibleCopy).toHaveCSS('opacity', '1');
+  await page.locator('#weatherRefresh').click();
+  await expect(page.locator('#weatherRefresh')).not.toHaveAttribute('aria-busy', 'true');
+  expect(await readReveals()).toEqual([await visibleCopy.textContent()]);
+
+  for (const motion of ['reduced', 'off']) {
+    await page.evaluate(value => localStorage.setItem('duskline-motion', value), motion);
+    await page.reload();
+    await expect(heading).toHaveAccessibleName(greeting);
+    await expect(visibleCopy).toHaveCSS('animation-name', 'none');
+    await expect(visibleCopy).toHaveCSS('opacity', '1');
+    expect(await readReveals()).toEqual([]);
+  }
 });
 
 test('search shows progress and saves a result directly with confirmation', async ({ page }) => {
@@ -1290,14 +1276,17 @@ test('Horizon filters places without adding comparison controls or replacing the
   await expect(page.locator('#weatherModeSwitch [data-weather-mode="horizon"]')).toHaveAttribute('aria-pressed','true');
 });
 
-test('greeting resolves to normal text after animation and remains readable after resize', async ({page}) => {
-  await stubWeather(page,null);
-  await page.setViewportSize({width:390,height:844});
-  await page.goto('/');
-  await expect(page.locator('#weatherGreeting')).not.toHaveAttribute('data-typing','true',{timeout:5000});
-  await page.setViewportSize({width:1440,height:1000});
-  await expect(page.locator('#weatherGreetingText .weather-typewriter-word')).toHaveCount(0);
-  expect(await page.locator('#weatherGreetingText').textContent()).toBe(await page.locator('#weatherGreeting').getAttribute('aria-label'));
+test('Horizon greeting is settled after returning from a direct forecast link', async ({ page }) => {
+  await stubWeather(page, null);
+  await page.goto('/?city=tokyo');
+  await expect(page.locator('#weatherDetail')).toHaveClass(/open/);
+  const visibleCopy = page.locator('#weatherGreetingText');
+  await expect(visibleCopy).toHaveCSS('animation-name', 'none');
+  await page.locator('#weatherDetailBack').click();
+  const heading = page.locator('#weatherGreeting');
+  await expect(heading).toBeVisible();
+  await expect(heading).toHaveAccessibleName(await visibleCopy.textContent());
+  await expect(visibleCopy).toHaveCSS('animation-name', 'none');
 });
 
 test('international shared links check alerts with a visible loader and can retry a failed check', async ({page}) => {

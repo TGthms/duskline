@@ -299,9 +299,8 @@ test('greetings stay stable on refresh and update on re-entry and mode changes',
   await expect(visibleCopy).toHaveText(fullCopy, { timeout: 5000 });
 });
 
-test('checking copy is immediate, then the real greeting types inside a stable layout', async ({ page }) => {
+test('greeting stays complete when changing modes, languages, and viewport size', async ({ page }) => {
   await page.setViewportSize({ width: 360, height: 844 });
-  await page.emulateMedia({ reducedMotion: 'no-preference' });
   await page.addInitScript(() => {
     localStorage.setItem('duskline-weather-mode', 'my-sky');
     localStorage.setItem('duskline-motion', 'full');
@@ -309,70 +308,74 @@ test('checking copy is immediate, then the real greeting types inside a stable l
   await page.goto('/');
   const heading = page.locator('#weatherGreeting');
   const visibleCopy = page.locator('#weatherGreetingText');
-  await expect(heading).toHaveAttribute('aria-label', /choose a city/i);
-  await expect(visibleCopy).toHaveText(await heading.getAttribute('aria-label'), { timeout: 5000 });
-  await expect(heading).not.toHaveAttribute('data-typing', 'true');
+  const checkLayout = async () => {
+    await expect(heading).toHaveAccessibleName(await visibleCopy.textContent());
+    expect(await heading.evaluate(element => {
+      const copy = element.querySelector('#weatherGreetingText');
+      return copy.childNodes.length === 1 && copy.firstChild.nodeType === Node.TEXT_NODE
+        && copy.scrollWidth <= element.clientWidth + 1 && copy.scrollHeight <= element.clientHeight + 1;
+    })).toBe(true);
+  };
+  await expect(heading).toHaveAccessibleName(/choose a city/i);
+  await checkLayout();
   await page.locator('[data-weather-mode="horizon"]').click();
-  await expect(heading).toHaveAttribute('data-typing', 'true');
-  await expect(page.locator('#weatherGreetingSizer')).toHaveText(await heading.getAttribute('aria-label'));
-  await expect(visibleCopy).toHaveText(await heading.getAttribute('aria-label'), { timeout: 5000 });
-  const fits = async () => page.evaluate(() => {
-    const heading = document.querySelector('#weatherGreeting');
-    const text = document.querySelector('#weatherGreetingText');
-    return text.scrollWidth <= heading.clientWidth + 1 && text.scrollHeight <= heading.clientHeight + 1;
-  });
-  expect(await fits()).toBe(true);
+  await expect(heading).toHaveAccessibleName(/^Good (morning|afternoon|evening|night)/);
+  await checkLayout();
+  await changeLanguage(page, 'ar');
+  await expect(page.locator('html')).toHaveAttribute('dir', 'rtl');
+  await expect(heading).toHaveAccessibleName(/[\u0600-\u06ff]/);
+  await checkLayout();
+  await changeLanguage(page, 'ja');
+  await expect(page.locator('html')).toHaveAttribute('dir', 'ltr');
+  await expect(heading).toHaveAccessibleName(/[\u3040-\u30ff\u4e00-\u9fff]/);
+  await checkLayout();
   await page.setViewportSize({ width: 1280, height: 844 });
-  expect(await fits()).toBe(true);
-  await page.setViewportSize({ width: 360, height: 844 });
-  expect(await fits()).toBe(true);
+  await checkLayout();
 });
 
-test('the first greeting waits for its web font before measuring typewriter glyphs', async ({ page }) => {
+test('the first greeting is visible before and after a delayed web font loads', async ({ page }) => {
   let releaseFont;
   const fontGate = new Promise(resolve => { releaseFont = resolve; });
   let fontRequested = false;
   await page.route('**/assets/fonts/public-sans-latin.woff2', async route => {
     fontRequested = true;
     await fontGate;
-    // An invalid face makes the browser settle on its normal fallback after exercising
-    // the same async font-loading window as a real cold request.
-    await route.fulfill({ status: 200, contentType: 'font/woff2', body: Buffer.alloc(0) });
+    await route.fulfill({ path: 'assets/fonts/public-sans-latin.woff2', contentType: 'font/woff2' });
   });
   await page.addInitScript(() => {
     localStorage.setItem('duskline-motion', 'full');
   });
-  await page.emulateMedia({ reducedMotion: 'no-preference' });
+  await page.setViewportSize({ width: 1280, height: 844 });
   await page.goto('/', { waitUntil: 'domcontentloaded' });
 
   const heading = page.locator('#weatherGreeting');
   const visibleCopy = page.locator('#weatherGreetingText');
   await expect.poll(() => fontRequested).toBe(true);
-  await expect(heading).toHaveAttribute('data-font-preparing', 'true');
-  await expect(heading).not.toHaveAttribute('data-typing', 'true');
-  expect(await visibleCopy.evaluate(node => getComputedStyle(node).visibility)).toBe('hidden');
-  expect(await visibleCopy.textContent()).toBe(await heading.getAttribute('aria-label'));
+  await expect(heading).toHaveAccessibleName(/^Good (morning|afternoon|evening|night)/);
+  const sentence = await visibleCopy.textContent();
+  await expect(heading).toHaveAccessibleName(sentence);
+  await expect(visibleCopy).toHaveCSS('opacity', '1');
+  await expect(visibleCopy).toBeVisible();
+  const layout = () => heading.evaluate(node => {
+    const { x, y, width } = node.getBoundingClientRect();
+    const copy = node.querySelector('#weatherGreetingText');
+    const fits = copy.scrollWidth <= node.clientWidth + 1 && copy.scrollHeight <= node.clientHeight + 1;
+    const searchTop = document.querySelector('#weatherSearch').getBoundingClientRect().top;
+    return { x, y, width, fits, overlapsSearch: node.getBoundingClientRect().bottom > searchTop };
+  });
+  const before = await layout();
+  expect(before).toMatchObject({ fits: true, overlapsSearch: false });
 
   releaseFont();
-  await expect(heading).not.toHaveAttribute('data-font-preparing', 'true');
-  await expect.poll(async () => {
-    const label = await heading.getAttribute('aria-label');
-    const text = await visibleCopy.textContent();
-    return text === label;
-  }, { timeout: 10000 }).toBe(true);
-  expect(await visibleCopy.evaluate(node => getComputedStyle(node).visibility)).toBe('visible');
-
-  if (await heading.getAttribute('data-typing') === 'true') {
-    const positions = () => visibleCopy.evaluate(node => Array.from(
-      node.querySelectorAll('.weather-typewriter-word'), word => {
-        const rect = word.getBoundingClientRect();
-        return [rect.top, rect.left, rect.width, rect.height];
-      }
-    ));
-    const before = await positions();
-    await page.waitForTimeout(160);
-    expect(await positions()).toEqual(before);
-  }
+  await page.evaluate(() => document.fonts.ready);
+  expect(await page.evaluate(() => Array.from(document.fonts).some(face => (
+    face.family === 'Public Sans' && face.status === 'loaded'
+  )))).toBe(true);
+  await expect(heading).toHaveAccessibleName(sentence);
+  await expect(visibleCopy).toHaveText(sentence);
+  await expect(visibleCopy).toBeVisible();
+  // The real face may wrap at a different word while keeping the heading in flow.
+  expect(await layout()).toEqual(before);
 });
 
 test('long list location names stay on one line and keep high/low visible', async ({ page }) => {
