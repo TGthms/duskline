@@ -50,6 +50,70 @@
       && hourly.weather_code?.[index] != null && hourly.temperature_2m?.[index] != null;
   }
 
+  function paintTimeline(track, frames, pack, currentSky, night, locale, t, esc) {
+    const {timeZone, lat, lon} = currentSky;
+    const daily = pack.weather.daily || {};
+    const {wallClockInZoneToUtcMs} = global.DusklineWxMath;
+    const sunDays = (daily.time || []).map((_, i) => ({
+      sunrise: wallClockInZoneToUtcMs(daily.sunrise?.[i], timeZone),
+      sunset: wallClockInZoneToUtcMs(daily.sunset?.[i], timeZone)
+    }));
+    const cityDate = new Intl.DateTimeFormat('en-CA', {timeZone, year:'numeric', month:'2-digit', day:'2-digit'});
+    const clock = new Intl.DateTimeFormat(locale, {timeZone, hour:'numeric', minute:'2-digit'});
+    const last = frames.length - 1;
+    const {primaryPalette} = W.factories.sky();
+    const stops = frames.map(({at, reading}, i) => {
+      const parts = cityDate.formatToParts(at);
+      const date = ['year', 'month', 'day'].map(type => parts.find(part => part.type === type).value).join('-');
+      const day = sunDays[(daily.time || []).indexOf(date)];
+      const isNight = i === 0 ? currentSky.night
+        : Number.isFinite(day?.sunrise) && Number.isFinite(day?.sunset) ? at < day.sunrise || at >= day.sunset
+        : night(pack, reading.time);
+      const code = reading.weather_code;
+      const {warmth, twilight, cloud} = W.atmosphere.lighting(code, isNight, {
+        ...day, at, lat, lon, cloud:reading.cloud_cover
+      });
+      const dark = primaryPalette(code, true, 12).top;
+      const light = primaryPalette(code, false, 12).top;
+      const shaded = `color-mix(in srgb, ${light} ${Math.round(twilight * 100)}%, ${dark})`;
+      const warm = Math.round(warmth * (1 - .55 * cloud) * (code <= 2 ? 76 : 20));
+      return `color-mix(in srgb, #ffb478 ${warm}%, ${shaded}) ${i / last * 100}%`;
+    });
+    const rtl = getComputedStyle(track).direction === 'rtl';
+    track.style.setProperty('--wx-preview-gradient', `linear-gradient(to ${rtl ? 'left' : 'right'}, ${stops.join(', ')})`);
+
+    const solar = [];
+    for (const day of sunDays) {
+      for (const name of ['sunrise', 'sunset']) {
+        const at = day[name];
+        if (!(at >= frames[0].at && at <= frames[last].at)) continue;
+        const next = frames.findIndex(frame => frame.at >= at);
+        let position = 0;
+        if (next > 0) {
+          const before = frames[next - 1].at;
+          const within = (at - before) / (frames[next].at - before);
+          position = (next - 1 + within) / last * 100;
+        }
+        solar.push({at, name, position});
+      }
+    }
+    solar.sort((a, b) => a.at - b.at);
+    const solarLabel = name => t('weather.' + name);
+    track.querySelector('.wx-preview-markers').innerHTML = solar.map(event =>
+      `<span data-solar="${event.name}" style="--wx-preview-mark:${event.position}%"></span>`
+    ).join('');
+    if (solar.length) {
+      track.querySelector('.wx-preview-solar').innerHTML = solar.map(({name, at}) => `<span>
+        <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M1 11h14M4 11a4 4 0 0 1 8 0M3 14h10${name === 'sunrise' ? 'M6 4l2-2 2 2M8 2v4' : 'M6 4l2 2 2-2M8 2v4'}"/>
+        </svg><bdi>${esc(solarLabel(name))}</bdi> <bdi>${esc(clock.format(at))}</bdi></span>`).join('');
+      track.querySelector('#wxPreviewSolar').textContent = solar.map(({name, at}) =>
+        `${solarLabel(name)} · ${clock.format(at)}`
+      ).join(', ');
+      track.querySelector('input').setAttribute('aria-describedby', 'wxPreviewSolar');
+    }
+  }
+
   function bind(deps) {
     const {button, hero, scroll, pack, currentSky, t, fmtTemp, condLabel, condIcon,
       escapeHtml:esc, renderCitySky, locale} = deps;
@@ -57,10 +121,11 @@
     const zone = currentSky.timeZone;
     const original = Array.from(hero.children);
     const title = hero.querySelector('h2');
-    const frames = [{reading:current, at:currentSky.at, label:t('weather.now','Now')}];
     // Reuse the strip's city-time conversions. Only an open preview needs formatted dates.
     const strip = button.closest('.weather-mod').querySelector('.weather-hourly');
     const hours = Array.from(strip.querySelectorAll('[data-hour-at]'));
+    const currentItem = hours.find(item => Number(item.dataset.hourAt) <= currentSky.at);
+    const frames = [{reading:current, item:currentItem, at:currentSky.at, label:t('weather.now','Now')}];
     for (const item of hours) {
       const i = Number(item.dataset.hourIndex);
       const time = hourly.time[i];
@@ -68,10 +133,11 @@
       if (at <= frames.at(-1).at || !hasPreviewHour(hourly, i, at, currentSky.at)) continue;
       const reading = {time};
       for (const key of ['temperature_2m','weather_code','wind_speed_10m','wind_direction_10m','wind_gusts_10m',
-        'cloud_cover','visibility','dew_point_2m','relative_humidity_2m','precipitation']) {
+        'cloud_cover','cloud_cover_low','cloud_cover_mid','cloud_cover_high','visibility','dew_point_2m',
+        'relative_humidity_2m','precipitation']) {
         reading[key] = hourly[key]?.[i];
       }
-      frames.push({reading, at});
+      frames.push({reading, at, item});
     }
     if (frames.length < 2) {
       if (deps.restorePreviewFocus) button.closest('.weather-mod').querySelector('.weather-hourly-open').focus({preventScroll:true});
@@ -81,7 +147,9 @@
 
     let scrollFrame;
     let previousScroll;
+    let disposePreview;
     function close() {
+      disposePreview?.();
       cancelAnimationFrame(scrollFrame);
       deps.rememberHour?.(undefined);
       strip.scrollLeft = previousScroll;
@@ -103,24 +171,38 @@
         <div class="wx-preview-panel">
           <div class="wx-preview-tools"><strong>${esc(t('weather.skyPreview'))}</strong>
           <button type="button" class="wx-preview-close" data-preview-control="close">${esc(t('weather.close','Close'))}</button></div>
-          <output></output>
-          <input type="range" data-preview-control="slider" min="0" max="${frames.length - 1}" step="1" value="0" aria-label="${esc(t('weather.skyPreview'))}">
+          <output aria-live="off"></output>
+          <div class="wx-preview-timeline">
+            <div class="wx-preview-track" aria-hidden="true"></div>
+            <div class="wx-preview-markers" aria-hidden="true"></div>
+            <input type="range" data-preview-control="slider" min="0" max="${frames.length - 1}" step="1" value="0" aria-label="${esc(t('weather.skyPreview'))}">
+            <div class="wx-preview-solar" aria-hidden="true"></div>
+            <span id="wxPreviewSolar" hidden></span>
+          </div>
           <div class="wx-preview-events"></div>
-          <div class="wx-preview-tools"><button type="button" data-preview-control="now" data-current>${esc(t('weather.now','Now'))}</button>
+          <div class="wx-preview-tools"><div class="wx-preview-actions">
+          <button type="button" class="wx-preview-play" data-preview-control="play"></button>
+          <button type="button" data-preview-control="now" data-current>${esc(t('weather.now','Now'))}</button></div>
           <button type="button" data-preview-control="save" data-postcard>${esc(t('weather.shareForecast'))}</button></div>
         </div>`;
       hero.replaceChildren(title, panel);
+      paintTimeline(panel.querySelector('.wx-preview-timeline'), frames, pack, currentSky, deps.night, locale, t, esc);
       const slider = panel.querySelector('input');
       const events = panel.querySelector('.wx-preview-events');
       const save = panel.querySelector('[data-postcard]');
+      const play = panel.querySelector('.wx-preview-play');
+      const root = document.documentElement;
+      const abort = new AbortController();
+      const {signal} = abort;
+      let playbackTimer;
+      let selectedIndex;
       function select(index) {
-        const {reading, at, label} = frames[index];
+        selectedIndex = index;
+        const {reading, at, label, item:chosen} = frames[index];
         const options = renderCitySky(pack, reading, at);
         panel.forecast = {reading, options};
         slider.value = String(index);
         panel.dataset.at = index ? String(at) : 'now';
-        const chosen = index ? hours.find(item => Number(item.dataset.hourAt) === at)
-          : hours.find(item => Number(item.dataset.hourAt) <= at);
         strip.querySelector('[data-preview-hour]')?.removeAttribute('data-preview-hour');
         chosen?.setAttribute('data-preview-hour', '');
         for (const event of events.children) {
@@ -155,19 +237,99 @@
         change.title = description;
         change.innerHTML = condIcon(reading.weather_code, deps.night(pack, reading.time))
           + '<span>' + esc(shortTime.format(frames[i].at)) + '</span>';
-        change.addEventListener('click', () => { select(i); remember(); });
+        change.addEventListener('click', () => choose(i));
         events.append(change);
       }
       function remember() {
         deps.rememberHour?.(panel.dataset.at === 'now' ? undefined : panel.dataset.at);
       }
+      function updatePlaybackButton() {
+        const playing = playbackTimer !== undefined;
+        const label = playing ? t('weather.pausePreview', 'Pause Sky Preview') : t('weather.playPreview', 'Play Sky Preview');
+        play.setAttribute('aria-label', label);
+        play.title = label;
+        play.innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path fill="currentColor" d="${playing
+          ? 'M7 5h3v14H7zM14 5h3v14h-3z' : 'M8 5v14l11-7z'}"/></svg>`;
+      }
+      function pause() {
+        if (playbackTimer === undefined) return;
+        clearTimeout(playbackTimer);
+        playbackTimer = undefined;
+        updatePlaybackButton();
+      }
+      function choose(index) {
+        pause();
+        select(index);
+        remember();
+      }
+      function canPlay() {
+        return panel.isConnected && !document.hidden && !play.disabled && root.dataset.weatherModal === 'detail';
+      }
+      function advance() {
+        if (!canPlay()) { pause(); return; }
+        select(selectedIndex + 1);
+        remember();
+        if (selectedIndex === frames.length - 1) pause();
+        else scheduleNext();
+      }
+      function scheduleNext() {
+        playbackTimer = setTimeout(advance, 20000 / (frames.length - 1));
+      }
+      function syncPlayback() {
+        const disable = ['reduced', 'off'].includes(root.dataset.motionEffective);
+        if (disable && document.activeElement === play) slider.focus({preventScroll:true});
+        play.disabled = disable;
+        if (!canPlay()) pause();
+      }
+      const observer = new MutationObserver(() => {
+        if (!panel.isConnected) disposePreview();
+        else syncPlayback();
+      });
+      disposePreview = () => {
+        clearTimeout(playbackTimer);
+        playbackTimer = undefined;
+        cancelAnimationFrame(scrollFrame);
+        observer.disconnect();
+        abort.abort();
+      };
+      observer.observe(hero, {childList:true});
+      observer.observe(root, {attributes:true, attributeFilter:['data-motion-effective', 'data-weather-modal']});
+      document.addEventListener('visibilitychange', syncPlayback, {signal});
+      global.addEventListener('pagehide', pause, {signal});
+
+      play.addEventListener('click', () => {
+        if (playbackTimer !== undefined) { pause(); return; }
+        if (!canPlay()) return;
+        if (selectedIndex === frames.length - 1) choose(0);
+        scheduleNext();
+        updatePlaybackButton();
+      });
+      slider.addEventListener('pointerdown', pause);
       slider.addEventListener('change', remember);
-      slider.addEventListener('input', () => select(Number(slider.value)));
-      panel.querySelector('[data-current]').addEventListener('click', () => { select(0); remember(); slider.focus(); });
+      slider.addEventListener('input', () => {
+        const index = Number(slider.value);
+        pause();
+        select(index);
+      });
+      let startPoint;
+      strip.addEventListener('pointerdown', event => { startPoint = [event.clientX, event.clientY]; }, {signal});
+      strip.addEventListener('click', event => {
+        const item = event.target.closest('[data-hour-at]');
+        const i = frames.findIndex(frame => frame.item === item);
+        if (i < 0) return;
+        event.stopPropagation();
+        if (event.detail && startPoint && (Math.abs(event.clientX - startPoint[0]) > 12 ||
+          Math.abs(event.clientY - startPoint[1]) > 12)) return;
+        choose(i);
+        item.focus({preventScroll:true});
+      }, {signal});
+      panel.querySelector('[data-current]').addEventListener('click', () => { choose(0); slider.focus(); });
       panel.querySelector('.wx-preview-close').addEventListener('click', close);
-      save.addEventListener('click', deps.openShare);
+      save.addEventListener('click', () => { pause(); deps.openShare(); });
       const selected = frames.findIndex(item => String(item.at) === restoreAt);
       select(Math.max(0, selected));
+      updatePlaybackButton();
+      syncPlayback();
       if (deps.restoring && selected < 0) remember();
       if (!restoreAt) scroll.scrollTop = 0;
       if (!restoreAt || deps.restorePreviewFocus) {
