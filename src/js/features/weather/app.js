@@ -560,7 +560,8 @@
           if (pack.stored && updatedEl) updatedEl.textContent = rowUpdatedLabel(pack);
           else setUpdated(pack.fetchedAt);
         }
-        if (pack && pack.weather && !pack.light && openCity && sameCity(openCity.city, city) && isDetailShowingOrOpening()) openDetail(pack);
+        // Deep links own their first paint, including any requested warning or preview hour.
+        if (pack && pack.weather && !pack.light && openCity && !openCity.loadingLink && sameCity(openCity.city, city) && isDetailShowingOrOpening()) openDetail(pack);
         if (mapApi && mapApi.isOpen()) mapApi.updatePlaces(getMapPlaces());
         if (pack && pack.city && pack.city.isMyLocation && isPageActive()) applyAmbientPageSky();
         // The greeting starts with a lightweight “checking” line while the
@@ -993,7 +994,7 @@
           lon: Number(c.lon),
           tz: c.tz,
           country: c.country || '',
-          country_code: c.country_code || ''
+          country_code: c.country_code || '', isMapPin: !!(c.isMapPin || c.isMyLocation)
         }));
     } catch (e) { return []; }
   }
@@ -1025,7 +1026,7 @@
     } else {
       list = [{
         name: c.name, admin1: c.admin1 || '', lat: c.lat, lon: c.lon, tz: c.tz,
-        country: c.country || '', country_code: c.country_code || ''
+        country: c.country || '', country_code: c.country_code || '', isMapPin: !!(c.isMapPin || c.isMyLocation)
       }, ...list.filter((f) => !sameCity(f, c))];
     }
     if (!saveFavorites(list, onError)) return false;
@@ -1164,7 +1165,7 @@
       if (!c || !Number.isFinite(Number(c.lat)) || !Number.isFinite(Number(c.lon)) || !c.name) return null;
       return {
         name: String(c.name), admin1: c.admin1 || '', lat: Number(c.lat), lon: Number(c.lon),
-        tz: c.tz, country: c.country || '', country_code: c.country_code || '', names: c.names || {}
+        tz: c.tz, country: c.country || '', country_code: c.country_code || '', names: c.names || {}, isMapPin: !!(c.isMapPin || c.isMyLocation)
       };
     } catch (e) { return null; }
   }
@@ -1173,7 +1174,7 @@
     if (!c || c.isMyLocation || !c.name || !Number.isFinite(Number(c.lat)) || !Number.isFinite(Number(c.lon))) return;
     selectedGreetingCity = {
       name: String(c.name), admin1: c.admin1 || '', lat: Number(c.lat), lon: Number(c.lon),
-      tz: c.tz, country: c.country || '', country_code: c.country_code || '', names: c.names || {}
+      tz: c.tz, country: c.country || '', country_code: c.country_code || '', names: c.names || {}, isMapPin: !!(c.isMapPin || c.isMyLocation)
     };
     try { localStorage.setItem(SELECTED_CITY_KEY, JSON.stringify(selectedGreetingCity)); } catch (e) {}
   }
@@ -1639,11 +1640,11 @@
     },
     sameCity: sameCity, dismissSheet: closeSheet, dismissDetail: closeDetail,
     currentCity: function () { return openCity && openCity.city; }, sheetOpen: function () { return sheetIntentOpen; },
-    openCity: function (city, warning) {
+    openCity: function (city, warning, sharedHour) {
       if (warning) { openDeepLinkFirst(city, warning); return; }
       const pack = cache.get(cityKey(city));
-      if (pack && pack.weather) openDetail(pack);
-      else openDeepLinkFirst(city);
+      if (pack && pack.weather) openDetail(pack, undefined, sharedHour);
+      else openDeepLinkFirst(city, null, sharedHour);
     },
     openSheet: function (kind, options) {
       if (kind === 'install') openInstallHelp();
@@ -2265,7 +2266,9 @@
       const now = Date.now();
       const window = W.planning.rainWindow(hourly, time => stampToMs(time, tz), now, pack.source !== 'nws');
       if (window && window.start < now + 8 * 3600000 && window.peak >= 50) {
-        const clock = new Intl.DateTimeFormat(localeTag(), {hour:'numeric', minute:'2-digit', timeZone:tz});
+        const crossesDay = chartsApi.localDateKey(now, tz) !== chartsApi.localDateKey(window.end, tz);
+        const clock = new Intl.DateTimeFormat(localeTag(), {weekday:crossesDay ? 'short' : undefined,
+          hour:'numeric', minute:'2-digit', timeZone:tz});
         const from = window.start === now ? t('weather.now', 'Now') : clock.format(window.start);
         return t('weather.chanceOfPrecipitation', 'Chance of precipitation') + ' ' + Math.round(window.peak)
           + '% · ' + from + ' – ' + clock.format(window.end);
@@ -3096,8 +3099,8 @@
 
   // The detail surface is useful before the background city queue completes.
   // Open it immediately, then replace this loading state with the fetched pack.
-  function openDetailLoading(city, warning) {
-    if (navigationApi) navigationApi.detail(city, warning);
+  function openDetailLoading(city, warning, sharedHour) {
+    if (navigationApi) navigationApi.detail(city, warning, sharedHour);
     if (!detailEl || !city) return;
     if (!isDetailShowingOrOpening()) {
       detailReturnFocus = document.activeElement;
@@ -3163,7 +3166,7 @@
     return skyOpts;
   }
 
-  function openDetail(pack, entryControl = document.activeElement) {
+  function openDetail(pack, entryControl = document.activeElement, sharedHour) {
     if (!detailEl || !pack || !pack.weather) return;
     if (navigationApi) navigationApi.detail(pack.city);
     if (!isDetailShowingOrOpening()) {
@@ -3189,7 +3192,7 @@
     const daily = pack.weather.daily || {};
     const hourly = pack.weather.hourly || {};
     const previousPreview = sameOpenCity && detailHero.querySelector('.wx-preview');
-    const previewAt = previousPreview ? previousPreview.dataset.at : undefined;
+    const previewAt = previousPreview ? previousPreview.dataset.at : sharedHour;
     const restorePreviewFocus = previousPreview && previousPreview.contains(document.activeElement)
       ? document.activeElement.dataset.previewControl : null;
     const currentSky = renderCitySky(pack, cur);
@@ -3446,12 +3449,20 @@
     detailMods.innerHTML = mods.join('');
     const previewButton = detailMods.querySelector('.wx-preview-open');
     if (previewButton) {
-      W.explore.bind({button:previewButton, previewAt, restorePreviewFocus, hero:detailHero, scroll:detailScroll,
+      W.explore.bind({button:previewButton, previewAt, restoring:!!previousPreview, restorePreviewFocus, hero:detailHero, scroll:detailScroll,
         pack, currentSky, t, fmtTemp, condLabel, condIcon, escapeHtml, night:isNightForPack,
-        renderCitySky, locale:localeTag(), openShare:openShareSheet});
+        renderCitySky, locale:localeTag(), openShare:openShareSheet, rememberHour:navigationApi?.preview});
       if (focused?.matches('.wx-preview-open')) previewButton.focus({preventScroll:true});
     } else if (restorePreviewFocus || focused?.matches('.wx-preview-open')) {
       (detailMods.querySelector('.weather-hourly-open') || detailBack).focus({preventScroll:true});
+    }
+    if (sharedHour) {
+      const slider = detailHero.querySelector('[data-preview-control="slider"]');
+      if (slider) restoreFocus(slider);
+      else {
+        navigationApi?.preview(undefined);
+        notify(t('weather.skyPreview') + ' · ' + t('weather.unavailable'));
+      }
     }
     if (sheetIntentOpen && activeSheetKind === 'share') prepareShareImage();
     const newStrip = detailMods.querySelector('.weather-hourly');
@@ -5474,7 +5485,17 @@
         <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M10 13a5 5 0 0 0 7.5.5l3-3a5 5 0 0 0-7-7L12 5M14 11a5 5 0 0 0-7.5-.5l-3 3a5 5 0 0 0 7 7L12 19"/></svg>
         ${escapeHtml(t('weather.shareLink'))}</button></div>`;
     const link = sheetBody.querySelector('[data-share="link"]');
-    link.addEventListener('click', () => runShare(link, () => shareForecastLink(city)));
+    const at = detailHero.querySelector('.wx-preview')?.dataset.at;
+    // Older saved places predate pin provenance. Protect unlabeled non-catalog favorites too.
+    const personal = city.isMapPin || city.isMyLocation || city.locatedAt || /°/.test(city.name)
+      || ((isFavorite(city) || sameCity(city, selectedGreetingCity)) && !MAJOR.some(item => sameCity(item,city)))
+      || (myLocationCity && sameCity(city, myLocationCity));
+    if (personal) {
+      sheetBody.insertAdjacentHTML('beforeend', `<label class="wx-share-precision"><input type="checkbox" checked>
+        ${escapeHtml(t('weather.approximateLink'))}</label>`);
+    }
+    const precision = sheetBody.querySelector('.wx-share-precision input');
+    link.addEventListener('click', () => runShare(link, () => shareForecastLink(city, at, precision?.checked, personal)));
     presentSheet();
     if (openCity.weather) prepareShareImage();
   }
@@ -5562,21 +5583,25 @@
     }
   }
 
-  async function shareForecastLink(city) {
+  async function shareForecastLink(city, at, approximate, personal) {
     const generation = sheetGen;
     const url = new URL(location.pathname || '/', location.origin);
     const params = new URLSearchParams();
-    params.set('lat', String(city.lat));
-    params.set('lon', String(city.lon));
-    params.set('name', city.name || displayCityName(city));
-    if (city.admin1) params.set('admin1', city.admin1);
+    // A pin's fallback name and region can themselves contain its coordinates.
+    const name = approximate ? t('weather.mapPinnedPlace') : city.name || displayCityName(city);
+    params.set('lat', approximate ? Number(city.lat).toFixed(1) : String(city.lat));
+    params.set('lon', approximate ? Number(city.lon).toFixed(1) : String(city.lon));
+    params.set('name', name);
+    if (!approximate && city.admin1) params.set('admin1', city.admin1);
+    if (personal) params.set('pin', '1');
+    if (at && at !== 'now') params.set('preview', at);
     if (city.tz) params.set('tz', city.tz);
     if (city.country_code) params.set('cc', city.country_code);
     if (city.country) params.set('country', city.country);
     url.search = params.toString();
     if (typeof navigator.share === 'function') {
       try {
-        await navigator.share({title:'duskline · ' + displayCityName(city), url:url.href});
+        await navigator.share({title:'duskline · ' + (approximate ? name : displayCityName(city)), url:url.href});
         if (generation === sheetGen) closeSheet();
         return;
       } catch (error) {
@@ -5897,6 +5922,7 @@
       var lon = parseFloat(p.get('lon'));
       if (Number.isFinite(lat) && Number.isFinite(lon)) {
         return {
+          isMapPin: p.get('pin') === '1',
           name: p.get('name') || 'Location',
           admin1: p.get('admin1') || '',
           lat: lat,
@@ -5922,9 +5948,10 @@
     return null;
   }
 
-  async function openDeepLinkFirst(city, warning) {
-    openDetailLoading(city, warning);
+  async function openDeepLinkFirst(city, warning, sharedHour) {
+    openDetailLoading(city, warning, sharedHour);
     const loading = openCity;
+    loading.loadingLink = true;
     let pack;
     try {
       pack = await dataApi.loadCity(city, null, { enrich: true, forceFetch: true });
@@ -5937,13 +5964,13 @@
         </div>
         <button type="button" class="weather-btn" data-link-retry>${escapeHtml(t('weather.retry', 'Retry'))}</button>
       </div>`;
-      detailMods.querySelector('[data-link-retry]').addEventListener('click', () => openDeepLinkFirst(city, warning));
+      detailMods.querySelector('[data-link-retry]').addEventListener('click', () => openDeepLinkFirst(city, warning, sharedHour));
       return true;
     }
     listPaintLocked = false;
     clearWeatherSkeleton();
     const alertCheck = warning?.id ? alertsApi.ensureAlerts(pack, { force: true, retryFailed: true }) : null;
-    openDetail(pack);
+    openDetail(pack, undefined, sharedHour);
     if (warning?.id) {
       const stillShowingWarning = () => openCity && sameCity(openCity.city, city)
         && history.state?.duskline?.warning?.id === warning.id;
@@ -6004,7 +6031,7 @@
   if (bootCity) {
     const query = new URLSearchParams(location.search);
     const warning = query.get('alert') ? { id: query.get('alert'), event: query.get('alert_event'), until: query.get('alert_until') } : null;
-    openDeepLinkFirst(bootCity, warning).then(function (opened) {
+    openDeepLinkFirst(bootCity, warning, warning ? null : query.get('preview')).then(function (opened) {
       bootPending=false;
       // List fills in behind detail. Do not force-refetch the city we just opened.
       refresh(opened ? false : true, {

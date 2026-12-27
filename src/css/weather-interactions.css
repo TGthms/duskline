@@ -256,3 +256,12 @@ html[data-motion-effective="off"] .wx-insight-reveal,html[data-motion-effective=
  body.duskline .weather-start-copy h3 {font-size:17px;}
  body.duskline .weather-start-copy p {font-size:12px;}
 }
+.wx-share-precision {
+  display:flex;
+  align-items:center;
+  gap:10px;
+  min-height:44px;
+  margin-top:8px;
+  cursor:pointer;
+}
+.wx-share-precision input { width:20px; height:20px; flex:none; }

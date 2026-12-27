@@ -9,14 +9,18 @@
     let deferredSheet = null;
     let deferredMap = false;
     const rootUrl = new URL(location.href);
+    rootUrl.searchParams.delete('preview');
+    rootUrl.searchParams.delete('pin');
     ['city', 'dest', 'lat', 'lon', 'name', 'admin1', 'tz', 'country', 'country_code', 'cc','alert','alert_until','alert_event'].forEach(key => rootUrl.searchParams.delete(key));
     function state() { return history.state && history.state.duskline || {city: null, sheet: null}; }
-    function urlFor(city, warning) {
+    function urlFor(city, warning, preview) {
       const url = new URL(rootUrl);
       if (city) {
         ['lat', 'lon', 'name', 'admin1', 'tz', 'country', 'country_code'].forEach(key => {
           if (city[key] != null && city[key] !== '') url.searchParams.set(key, city[key]);
         });
+        if (city.isMapPin || city.isMyLocation) url.searchParams.set('pin','1');
+        if (preview) url.searchParams.set('preview',preview);
         if (warning?.id) {
           url.searchParams.set('alert', warning.id);
           if (warning.event) url.searchParams.set('alert_event', warning.event);
@@ -27,16 +31,22 @@
     }
     function push(next, replace) {
       if (applying) return;
-      history[replace ? 'replaceState' : 'pushState']({duskline: next}, '', urlFor(next.city, next.warning));
+      history[replace ? 'replaceState' : 'pushState']({duskline: next}, '', urlFor(next.city, next.warning, next.preview));
     }
-    function detail(city, warning) {
+    function detail(city, warning, preview) {
       if (applying) return;
       const current = state();
       if (current.city && deps.sameCity(current.city, city)) return;
       const params = new URLSearchParams(location.search);
       const initialLink = !history.state && ['city', 'dest', 'lat'].some(key => params.has(key));
       if (initialLink) history.replaceState({duskline: {city: null, sheet: null}}, '', rootUrl);
-      push({city, sheet: null, ...(warning ? { warning } : {})});
+      push({city, sheet: null, ...(warning ? { warning } : {}), ...(preview ? { preview } : {})});
+    }
+    // Replace the active hour without adding a history entry per slider step.
+    function preview(at) {
+      const current = state();
+      if (!current.city || current.warning || current.sheet || pendingClose || current.preview === at) return;
+      push({...current, preview:at}, true);
     }
     function sheet(kind, options) {
       if (pendingClose) { deferredSheet = {kind: kind, options: options || {}}; return; }
@@ -98,10 +108,10 @@
       const sameContext = !next.city && !currentCity || next.city && currentCity && deps.sameCity(currentCity,next.city);
       if (deps.sheetOpen() && (!next.sheet || !sameContext)) deps.dismissSheet();
       if (!next.city) { if (currentCity) deps.dismissDetail({returnToMap:!!next.map}); }
-      else if (!currentCity || !deps.sameCity(currentCity,next.city)) deps.openCity(next.city, next.warning);
+      else if (!currentCity || !deps.sameCity(currentCity,next.city)) deps.openCity(next.city, next.warning, next.preview);
       if (next.sheet) deps.openSheet(next.sheet.kind, next.sheet.options);
       applying = false;
     });
-    return {detail: detail, sheet: sheet, map:map, close: close, backSheet:function () {return close('sheet-parent');}};
+    return {preview, detail: detail, sheet: sheet, map:map, close: close, backSheet:function () {return close('sheet-parent');}};
   };
 })(window);

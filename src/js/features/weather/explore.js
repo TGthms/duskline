@@ -83,6 +83,7 @@
     let previousScroll;
     function close() {
       cancelAnimationFrame(scrollFrame);
+      deps.rememberHour?.(undefined);
       strip.scrollLeft = previousScroll;
       hero.replaceChildren(...original);
       renderCitySky(pack, current);
@@ -154,14 +155,20 @@
         change.title = description;
         change.innerHTML = condIcon(reading.weather_code, deps.night(pack, reading.time))
           + '<span>' + esc(shortTime.format(frames[i].at)) + '</span>';
-        change.addEventListener('click', () => select(i));
+        change.addEventListener('click', () => { select(i); remember(); });
         events.append(change);
       }
+      function remember() {
+        deps.rememberHour?.(panel.dataset.at === 'now' ? undefined : panel.dataset.at);
+      }
+      slider.addEventListener('change', remember);
       slider.addEventListener('input', () => select(Number(slider.value)));
-      panel.querySelector('[data-current]').addEventListener('click', () => { select(0); slider.focus(); });
+      panel.querySelector('[data-current]').addEventListener('click', () => { select(0); remember(); slider.focus(); });
       panel.querySelector('.wx-preview-close').addEventListener('click', close);
       save.addEventListener('click', deps.openShare);
-      select(Math.max(0, frames.findIndex(item => String(item.at) === restoreAt)));
+      const selected = frames.findIndex(item => String(item.at) === restoreAt);
+      select(Math.max(0, selected));
+      if (deps.restoring && selected < 0) remember();
       if (!restoreAt) scroll.scrollTop = 0;
       if (!restoreAt || deps.restorePreviewFocus) {
         const prior = Array.from(panel.querySelectorAll('[data-preview-control]')).find(control =>
@@ -169,7 +176,9 @@
         (prior || slider).focus({preventScroll:true});
       }
     }
-    if (deps.previewAt) open(deps.previewAt);
+    if (deps.restoring || frames.slice(1).some(frame => String(frame.at) === deps.previewAt)) {
+      open(deps.previewAt);
+    }
     button.addEventListener('click', () => button.getAttribute('aria-expanded') === 'true' ? close() : open());
   }
 
