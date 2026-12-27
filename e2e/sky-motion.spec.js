@@ -109,3 +109,35 @@ test('wet hours reuse the veil and keep its visible layers synchronized @core', 
   expect(result.updatedSnow.background).not.toBe(result.updatedRain.background);
   expect(result.updatedSnow.background).toBe(result.updatedSnow.skyBackground);
 });
+
+test('motion off preserves weather lighting and stops particle work', async ({page}) => {
+  await page.goto('/?city=paris');
+  const sky = page.locator('#weatherDetailSky');
+  await expect(page.locator('.wx-preview-open')).toBeVisible();
+  await page.evaluate(() => setMotionMode('off', {persist:false}));
+  await expect(page.locator('html')).toHaveAttribute('data-motion-effective','off');
+  const result = await sky.evaluate(el => {
+    const api = window.DusklineWeather.factories.sky({motionLevel:()=>'off'});
+    function frame(code, cloud, night) {
+      api.applySky(el, code, null, {night, cloud, hour:night ? 23 : 14, seed:4908});
+      const cloudPlane = getComputedStyle(el.querySelector('.wx-cloud-1'));
+      return {
+        gradient: getComputedStyle(el.querySelector('.wx-layer-base')).backgroundImage,
+        texture: cloudPlane.backgroundImage,
+        mask: getComputedStyle(el.querySelector('.wx-fog')).display,
+        particles: document.querySelectorAll('#weatherDetailFx .wx-precip').length,
+        moving: el.getAnimations({subtree:true}).filter(a=>a.playState === 'running').length
+      };
+    }
+    return [frame(2,35,false),frame(2,74,false),frame(45,100,true),frame(95,100,false)];
+  });
+  expect(result[0].texture).toContain('sky-clouds.webp');
+  expect(result[1].texture).toContain('sky-broken.webp');
+  expect(result[2].mask).not.toBe('none');
+  expect(result[2].gradient).not.toBe(result[3].gradient);
+  for (const frame of result) {
+    expect(frame.gradient).toContain('gradient');
+    expect(frame.particles).toBe(0);
+    expect(frame.moving).toBe(0);
+  }
+});

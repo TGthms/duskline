@@ -63,7 +63,8 @@
     const edge = Math.min(at - opts.sunrise, opts.sunset - at) / 60000;
     const elevation = bodies?.elevation ?? (solar ? edge / 5 : night ? -24 : 45);
     const twilight = unit((elevation + 12) / 11);
-    const warmth = twilight * unit((13 - elevation) / 12);
+    const lowSun = unit((27 - elevation) / 26);
+    const warmth = twilight * unit((14 - elevation) / 14);
     // At noon the sun arcs above the viewport, clear of the city name.
     const arc = Math.sin(progress * Math.PI);
     const x = 50 - 41 * Math.cos(progress * Math.PI);
@@ -78,7 +79,7 @@
     const haze = code <= 3 ? Math.max(pollution * (.42 + mist * .3), mist * .85, damp * .15) : 0;
     const glare = moonVisible ? bodies?.fraction ?? 0 : 0;
     return {
-      bodies, moonVisible, cloud, haze, warmth, twilight,
+      bodies, moonVisible, cloud, haze, warmth, twilight, lowSun,
       x: night ? (moonX < 50 ? Math.min(19, moonX) : Math.max(81, moonX)) : x,
       y: night ? 182 - unit((bodies?.moonElevation ?? 40) / 68) * 80 : y,
       stars: (1 - twilight) * (1 - glare * .46) * (1 - cloud * .74) * (1 - haze * .88),

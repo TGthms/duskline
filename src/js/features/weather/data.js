@@ -564,6 +564,9 @@
             wind_gusts_10m: oh.wind_gusts_10m || h.wind_gusts_10m || null,
             wind_direction_10m: oh.wind_direction_10m || h.wind_direction_10m || null,
             cloud_cover: oh.cloud_cover,
+            cloud_cover_low: oh.cloud_cover_low,
+            cloud_cover_mid: oh.cloud_cover_mid,
+            cloud_cover_high: oh.cloud_cover_high,
             visibility: oh.visibility,
             dew_point_2m: oh.dew_point_2m,
             uv_index: oh.uv_index || h.uv_index || null

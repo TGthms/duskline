@@ -1,12 +1,13 @@
 'use strict';
 // Optional offline art pass. Run "node tools/render-clouds.js" to rebuild the
-// three cloud textures. No WebGL context or shader compiler runs on the site.
+// cloud textures, or pass a texture name to rebuild only that formation.
 const fs = require('node:fs');
 const path = require('node:path');
 const { chromium } = require('@playwright/test');
 
 const skies = [
   { name: 'clouds', width: 1152, offset: 22, quality: .9 },
+  { name: 'broken', width: 640, offset: 51, quality: .78 },
   { name: 'cirrus', width: 640, offset: 38, quality: .9 },
   { name: 'storm', width: 768, offset: 89, quality: .77 }
 ];
@@ -17,13 +18,14 @@ precision highp sampler3D;
 uniform sampler3D field;
 uniform vec2 resolution;
 uniform float offset;
-uniform bool storm, cirrus;
+uniform bool storm, cirrus, broken;
 out vec4 color;
 
 float n(vec3 p) { return textureLod(field,p/128.,0.).x-.5; }
 float base(vec3 p) {
   vec3 q = p+vec3(offset,15.7,25.3);
   float mass = .265-.28*abs(p.z)-.255*p.y-.37*exp(-p.x*p.x*.32);
+  if (broken) mass = .19-.34*abs(p.z)-.22*p.y-.15*cos(1.9*p.x+.7*p.y);
   if (storm) mass = .56-.46*abs(p.z)-.028*p.y;
   if (cirrus) mass = -.12-.38*abs(p.z)-.07*p.y;
   return mass+n(q*.82)*.79+n(q*1.93)*.46+n(q*4.17)*.27;
@@ -86,6 +88,7 @@ function render({ name, width, offset, quality, fragment }) {
   gl.uniform1f(uniform('offset'), offset);
   gl.uniform1i(uniform('cirrus'), name === 'cirrus');
   gl.uniform1i(uniform('storm'), name === 'storm');
+  gl.uniform1i(uniform('broken'), name === 'broken');
   gl.drawArrays(gl.TRIANGLES,0,3);
   if (gl.getError() !== gl.NO_ERROR || gl.isContextLost()) throw new Error('Cloud render failed');
   return canvas.toDataURL('image/webp',quality);
@@ -96,6 +99,7 @@ async function main() {
   try {
     const page = await browser.newPage();
     for (const sky of skies) {
+      if (process.argv[2] && sky.name !== process.argv[2]) continue;
       const url = await page.evaluate(render, {...sky, fragment});
       if (!url.startsWith('data:image/webp;base64,')) throw new Error('WebP encoding failed');
       const file = path.join(__dirname, '..', 'assets', 'sky-' + sky.name + '.webp');

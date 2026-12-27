@@ -418,13 +418,22 @@
       set('sun-left', x + '%');
       set('sun-top', y + 'px');
       set('sun-size', night ? 'clamp(36px, 4.6vw, 62px)' : 'clamp(25px, 3.2vw, 46px)');
-      set('sun-power', Math.min(1, Math.max(0, (y - 36) / 57)) * (1 - .78 * cloud));
+      set('sun-power', Math.min(1, Math.max(0, (y + 85) / 115)) * (1 - .86 * cloud));
       set('moon-angle', (bodies?.rotation ?? 24) + 'deg');
       el.toggleAttribute('data-moon', moonVisible);
-      set('cloud-origin', (15 + (opts.seed || 0) % 70) + '%');
+      // Keep the composition stable while scrubbing adjacent hours in one city.
+      const seed = opts.seed || 0;
+      set('cloud-origin', (seed * 37 % 97) + '%');
+      set('cirrus-origin', (seed * 71 % 97) + '%');
+      set('cloud-height', Math.round((cloud - .5) * 135 + (seed % 33) - 16) + 'px');
+      el.toggleAttribute('data-broken', code === 2 && (cloud >= .65 || (cloud > .42 && seed % 3 === 1)));
+      el.toggleAttribute('data-sunlit', code === 2 && warmth > .01);
       set('horizon', horizon + '%');
-      set('warmth', (warmth * (code <= 2 ? 1 : .24)).toFixed(3));
-      set('blue-hour', night && code <= 2 ? light.twilight.toFixed(3) : 0);
+      set('warmth', (warmth * (code <= 2 ? 1 - cloud * .16 : .29)).toFixed(3));
+      set('low-sun', light.lowSun.toFixed(3));
+      set('scattering', ((1 - cloud * .56) * (1 - haze * .42)).toFixed(3));
+      set('blue-hour', night ? (light.twilight * (code <= 2 ? 1 : .26)).toFixed(3) : 0);
+      set('moonlight', moonVisible ? (bodies?.fraction ?? .5).toFixed(2) : 0);
       set('haze', haze.toFixed(2));
       set('stars', stars.toFixed(2));
       set('cloud-opacity', (.53 + cloud * .46).toFixed(2));
@@ -458,7 +467,7 @@
         set('meteor-length', randRange(38, 93).toFixed(1) + 'px');
       }
       el.toggleAttribute('data-meteor', meteor);
-      if (night && code <= 2 && motionLevel() !== 'off') {
+      if (night && code <= 2) {
         starField(el, opts.seed || 0);
         if (moonVisible) paintMoon(el, opts.at ?? Date.now(), bodies);
       }
@@ -519,7 +528,6 @@
       const level = motionLevel();
       el.style.setProperty('--wx-sky-1', s.c1);
       el.style.setProperty('--wx-sky-2', s.c2);
-      el.style.setProperty('--wx-flat', s.c2);
 
       // Celestial position from local hour
       const pos = celestialPos(hour, isRow);
@@ -735,30 +743,34 @@
 
     // Each depth shares a single vector tile across visits. The browser can
     // rasterize it at display scale without a synchronous canvas readback.
-    function particleTile({ count, radius, length }) {
+    function particleTile({ depth, count, radius, length }) {
       const gradient = length
-        ? '<linearGradient id="p" x2="0" y2="1"><stop stop-color="#e3f2ff" stop-opacity="0"/>' +
-          '<stop offset=".88" stop-color="#eff8ff" stop-opacity=".88"/><stop offset="1" stop-color="#eff8ff" stop-opacity="0"/></linearGradient>'
-        : '<radialGradient id="p"><stop stop-color="white"/><stop offset=".4" stop-color="#f3faff" stop-opacity=".8"/>' +
-          '<stop offset="1" stop-color="#eef6ff" stop-opacity="0"/></radialGradient>';
-      const parts = ['<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 256" preserveAspectRatio="none">',
-        '<defs>', gradient, '</defs><g fill="url(#p)">'];
+        ? '<linearGradient id="p" x2="0" y2="1"><stop stop-color="#b8dbf5" stop-opacity="0"/>' +
+          '<stop offset=".54" stop-color="#cde5f7" stop-opacity=".38"/><stop offset=".83" stop-color="#eff8ff" stop-opacity=".94"/>' +
+          '<stop offset="1" stop-color="#dfedff" stop-opacity=".12"/></linearGradient>'
+        : '<radialGradient id="p" cx=".43" cy=".4" r=".57"><stop stop-color="#fcfdff"/>' +
+          '<stop offset=".32" stop-color="#f3faff" stop-opacity=".9"/><stop offset=".72" stop-color="#edf7ff" stop-opacity=".38"/>' +
+          '<stop offset="1" stop-color="#e7f1ff" stop-opacity="0"/></radialGradient>';
+      const shape = length
+        ? '<path id="particle" d="M0 0C.08 .42 1 .68 1 .88Q1 1 0 1T-1 .88C-1 .68 -.08 .42 0 0Z"/>'
+        : depth === 'far' ? '<ellipse id="particle" rx="1" ry="1"/>'
+          : '<path id="particle" d="M-.15 -1C.28 -1 1 -.55 .93 .13S.55 1 -.2 .92S-1 .37 -.87 -.18S-.55 -.82 -.15 -1Z"/>';
+      const width = 1024;
+      const tileHeight = 256;
+      const parts = [`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${width} ${tileHeight}" preserveAspectRatio="none">`,
+        '<defs>', gradient, shape, '</defs><g fill="url(#p)">'];
       for (let i = 0; i < count; i++) {
-        const x = Math.random() * 1024, y = Math.random() * 256;
-        const size = randRange(.64, 1.22);
+        const x = Math.random() * width, y = Math.random() * tileHeight;
+        const size = length ? randRange(.56, 1.32) : .52 + Math.random() ** 2 * 1.25;
         const r = radius * size;
-        const opacity = randRange(.55, 1).toFixed(2);
-        const height = length ? length * size : r * randRange(.7, 1.18);
+        const opacity = randRange(.48, 1).toFixed(2);
+        const height = length ? length * randRange(.55, 1.45) : r * randRange(.66, 1.18);
         // Wrap particles crossing either edge, including at the corners.
-        const xs = wrapPositions(x, r, r, 1024);
-        const ys = wrapPositions(y, length ? 0 : height, height, 256);
+        const xs = wrapPositions(x, r, r, width);
+        const ys = wrapPositions(y, length ? 0 : height, height, tileHeight);
         for (const px of xs) {
           for (const py of ys) {
-            const left = px.toFixed(2), top = py.toFixed(2);
-            parts.push(length
-              ? '<path opacity="' + opacity + '" d="M' + left + ' ' + top +
-                'l' + r.toFixed(2) + ' ' + height.toFixed(2) + 'h-' + (2*r).toFixed(2) + 'Z"/>'
-              : '<ellipse opacity="' + opacity + '" cx="' + left + '" cy="' + top + '" rx="' + r.toFixed(2) + '" ry="' + height.toFixed(2) + '"/>');
+            parts.push(`<use href="#particle" opacity="${opacity}" transform="translate(${px.toFixed(2)} ${py.toFixed(2)}) scale(${r.toFixed(2)} ${height.toFixed(2)})"/>`);
           }
         }
       }
@@ -768,13 +780,13 @@
 
     const planes = {
       rain: [
-        { depth: 'far', count: 136, radius: .6, length: 11 },
-        { count: 100, radius: .87, length: 18 },
-        { depth: 'near', count: 38, radius: 1.32, length: 29 }
+        { depth: 'far', count: 174, radius: .56, length: 13 },
+        { count: 126, radius: .87, length: 23 },
+        { depth: 'near', count: 31, radius: 1.34, length: 38 }
       ],
       snow: [
-        { depth: 'far', count: 92, radius: 1.38 },
-        { count: 92, radius: 2.83 }
+        { depth: 'far', count: 126, radius: 1.57 },
+        { count: 86, radius: 3.10 }
       ]
     };
 
@@ -916,9 +928,10 @@
           } catch (e) {}
         }
       }
-      const mode = skyModeFromCode(code, hour, !!(opts.staticFx || (WEATHER_STATIC_LIST_FX && opts.isRow)), opts.night);
+      // Keep the weather's palette and cloud ceiling when motion is off.
+      const mode = skyModeFromCode(code, hour, !!(WEATHER_STATIC_LIST_FX && opts.isRow), opts.night);
       const fx = precipHostFor(host);
-      if (fx) ensurePrecip(fx, mode);
+      if (fx) ensurePrecip(fx, opts.staticFx ? null : mode);
       clearSkyModeClasses(host);
       host.classList.add('wx-sky--' + mode);
       if (opts.isRow) host.classList.add('wx-sky--row');

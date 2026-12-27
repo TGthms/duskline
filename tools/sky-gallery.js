@@ -11,7 +11,9 @@ const scenes = [
   [45, 9, 30, 120], [48, 22, 30, 680], [51, 11], [80, 12],
   [63, 14], [65, 23], [95, 13], [99, 22],
   [71, 16], [75, 12], [0, 7.75], [1, 19.25],
-  [3, 22], [0, 19.75], [0, 21, 30, 13000, 24], [0, 6, 30, 13000, 9]
+  [3, 22], [0, 19.75], [0, 21, 30, 13000, 24], [0, 6, 30, 13000, 9],
+  ...[.35,.74].flatMap(cover => [8, 11, 14, 18.5, 19.25, 20].map(hour =>
+    [2, hour, 30, 13000, 6, cover * 100]))
 ];
 
 async function gallery(browser, width) {
@@ -23,7 +25,7 @@ async function gallery(browser, width) {
   await page.waitForSelector('#weatherModules .weather-hourly-item');
   const images = [];
   for (const scene of scenes) {
-    await page.evaluate(([code, hour, usAqi = 30, visibility = 13000, day = 6]) => {
+    await page.evaluate(([code, hour, usAqi = 30, visibility = 13000, day = 6, cloud]) => {
       const at = Date.UTC(2026, 9, day, -2) + hour * 3600000;
       const api = window.DusklineWeather.factories.sky({motionLevel: () => 'full'});
       const sky = document.getElementById('weatherDetailSky');
@@ -32,11 +34,12 @@ async function gallery(browser, width) {
       const night = at < sunrise || at >= sunset;
       api.applySky(shell, code, null, {hour, night, noOrnaments:true});
       api.applySky(sky, code, null, {at, hour, lat:48.85, lon:2.35, sunrise:+sunrise, sunset:+sunset,
-        night, usAqi, visibility, windMs:6, windDeg:230, seed:4908});
+        night, cloud, usAqi, visibility, windMs:6, windDeg:230, seed:4908});
       document.querySelector('.weather-detail-insight')?.remove();
       document.querySelector('.weather-detail-hl')?.remove();
       document.querySelector('.weather-detail-updated')?.remove();
-      document.querySelector('.weather-detail-cond').textContent = 'WMO ' + code + ' · ' + hour + ' h';
+      document.querySelector('.weather-detail-cond').textContent = 'WMO ' + code + ' · ' + hour + ' h'
+        + (cloud ? ' · ' + cloud + '%' : '');
       document.querySelector('.weather-detail-temp').textContent = code >= 71 && code <= 77 ? '−2°' : '18°';
     }, scene);
     await page.waitForTimeout(850);
@@ -47,6 +50,7 @@ async function gallery(browser, width) {
   const grid = await browser.newPage({viewport:{width:1200,height:200}});
   await grid.setContent('<style>body{margin:0;display:grid;gap:3px;background:#222;grid-template-columns:repeat(' +
     (width > 900 ? 3 : 4) + ',1fr)}img{width:100%}</style>' + images.join(''));
+  await grid.evaluate(() => Promise.all(Array.from(document.images, img => img.decode())));
   const path = join(tmpdir(), 'duskline-sky-' + width + '.png');
   await grid.screenshot({path, fullPage:true});
   console.log(path);
