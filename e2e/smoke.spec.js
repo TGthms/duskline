@@ -310,11 +310,14 @@ test('greeting stays complete when changing modes, languages, and viewport size'
   const visibleCopy = page.locator('#weatherGreetingText');
   const checkLayout = async () => {
     await expect(heading).toHaveAccessibleName(await visibleCopy.textContent());
-    expect(await heading.evaluate(element => {
+    await expect.poll(() => heading.evaluate(element => {
       const copy = element.querySelector('#weatherGreetingText');
-      return copy.childNodes.length === 1 && copy.firstChild.nodeType === Node.TEXT_NODE
-        && copy.scrollWidth <= element.clientWidth + 1 && copy.scrollHeight <= element.clientHeight + 1;
-    })).toBe(true);
+      return {
+        singleTextNode: copy.childNodes.length === 1 && copy.firstChild.nodeType === Node.TEXT_NODE,
+        fitsWidth: copy.scrollWidth <= element.clientWidth + 1,
+        fitsHeight: copy.scrollHeight <= element.clientHeight + 1
+      };
+    })).toEqual({ singleTextNode: true, fitsWidth: true, fitsHeight: true });
   };
   await expect(heading).toHaveAccessibleName(/choose a city/i);
   await checkLayout();
@@ -367,15 +370,17 @@ test('the first greeting is visible before and after a delayed web font loads', 
   expect(before).toMatchObject({ fits: true, overlapsSearch: false });
 
   releaseFont();
+  const loadedFonts = await page.evaluate(async () => {
+    const faces = await document.fonts.load('400 24px "Public Sans"', 'A');
+    return faces.map(face => face.status);
+  });
+  expect(loadedFonts).toEqual(['loaded']);
   await page.evaluate(() => document.fonts.ready);
-  expect(await page.evaluate(() => Array.from(document.fonts).some(face => (
-    face.family === 'Public Sans' && face.status === 'loaded'
-  )))).toBe(true);
   await expect(heading).toHaveAccessibleName(sentence);
   await expect(visibleCopy).toHaveText(sentence);
   await expect(visibleCopy).toBeVisible();
   // The real face may wrap at a different word while keeping the heading in flow.
-  expect(await layout()).toEqual(before);
+  await expect.poll(layout).toEqual(before);
 });
 
 test('long list location names stay on one line and keep high/low visible', async ({ page }) => {
