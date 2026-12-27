@@ -2181,6 +2181,10 @@ body.page-tools:has(.weather-root) #main {
   from { opacity: 0.55; }
   to { opacity: 1; }
 }
+html:is(.weather-detail-open, .wx-sheet-open) .weather-page-sky .wx-page-cloud,
+html:is(.weather-detail-open, .wx-sheet-open) .weather-page-sky .wx-page-sun::after {
+  animation-play-state: paused;
+}
 body.weather-sky-light .wx-page-cloud {
   background: rgba(255,255,255,.62);
   opacity: 0.55;
@@ -2319,6 +2323,11 @@ html:not([data-motion-effective="full"]) .wx-precip-veil,
   inset: 0;
   background: linear-gradient(165deg, var(--wx-sky-1, #3d8fd1), var(--wx-sky-2, #1a5a9c));
   transition: background 1s ease, opacity .6s ease;
+}
+/* Apply wet palette changes to both sides of the fade in the same frame. */
+.weather-detail-sky:has(+ .weather-detail-fx[data-static-fade]) .wx-layer-base,
+.wx-precip-veil .wx-layer-base {
+  transition: opacity .6s ease;
 }
 html[data-motion-effective="off"] .weather-detail-sky .wx-layer-a,
 html[data-motion-effective="off"] .weather-detail-sky .wx-layer-b {

@@ -820,17 +820,35 @@
     // frames. Only precipitation scenes have a stationary cloud ceiling.
     function syncPrecipVeil(sky, fx) {
       const previous = fx.nextElementSibling;
-      if (previous?.classList.contains('wx-precip-veil')) previous.remove();
+      const veil = previous?.classList.contains('wx-precip-veil') ? previous : null;
       const active = !!fx.firstElementChild && motionFull();
       fx.toggleAttribute('data-static-fade', active);
-      if (!active) return;
-      const veil = sky.cloneNode(false);
-      veil.removeAttribute('id');
-      veil.classList.add('wx-precip-veil');
-      for (const layer of sky.querySelectorAll('.wx-layer-base, .wx-layer-a, .wx-layer-b, .wx-optics, .wx-cloud, .wx-snow-haze')) {
-        veil.appendChild(layer.cloneNode(false));
+      if (!active) {
+        veil?.remove();
+        return;
       }
-      fx.after(veil);
+      if (!veil) {
+        const copy = sky.cloneNode(false);
+        copy.removeAttribute('id');
+        copy.classList.add('wx-precip-veil');
+        for (const layer of sky.querySelectorAll('.wx-layer-base, .wx-layer-a, .wx-layer-b, .wx-optics, .wx-cloud, .wx-snow-haze')) {
+          copy.appendChild(layer.cloneNode(false));
+        }
+        fx.after(copy);
+        return;
+      }
+
+      // Keep the stationary layers mounted while their weather and lighting change.
+      const classes = sky.className + ' wx-precip-veil';
+      if (veil.className !== classes) veil.className = classes;
+      const attributes = new Set([...sky.getAttributeNames(), ...veil.getAttributeNames()]);
+      for (const name of attributes) {
+        if (name !== 'style' && !name.startsWith('data-')) continue;
+        const value = sky.getAttribute(name);
+        if (value === veil.getAttribute(name)) continue;
+        if (value === null) veil.removeAttribute(name);
+        else veil.setAttribute(name, value);
+      }
     }
 
     function precipHostFor(skyHost) {

@@ -1,0 +1,35 @@
+# Sky performance benchmark
+
+Start the local static server from the repository root.
+
+```sh
+npm run serve
+```
+
+Run the benchmark with the checkout's installed Playwright Chromium.
+
+```sh
+node tools/benchmark-sky.js > /tmp/duskline-sky-performance.ndjson
+```
+
+The first JSON line records the browser, viewport, sampling settings and forecast sequence. Each following line is one scenario in one repeat. The default is three repeats with two seconds per measurement window. Use `--base-url http://127.0.0.1:4173` for a different local server, `--duration-ms 5000 --repeats 5` for more samples or `--headed` to watch the interactions. Run original and changed versions serially on the same machine with the same Chromium build and settings. For a commit that predates the benchmark, serve that commit from a separate directory and point the current benchmark at its server with `--base-url`. Compare each scenario across repeated samples and keep the raw results to see run-to-run spread.
+
+## Scenarios
+
+The benchmark opens the actual Paris detail at a fixed night-time date with full motion. It uses the existing Playwright forecast and alerts fixtures, blocks service workers and prevents unhandled requests from reaching external servers. Chromium uses a 390 × 844 CSS-pixel viewport at device pixel ratio 3.
+
+| Scenario | Workload |
+| --- | --- |
+| `visible-rain-detail` | Current rain visible during an idle window. |
+| `rain-detail-behind-hourly-sheet` | The same detail at the same scroll position with the real hourly sheet open. |
+| `clear-night-preview-idle` | A clear-night forecast hour selected through the real preview slider and left idle. |
+| `mixed-forecast-preview-scrub` | The preview slider receives a new hour every 100 ms through its normal input handler. It cycles through rain, heavier rain, snow, heavier snow, two clear-night hours and a clear-day hour. |
+
+Each repeat creates a fresh browser context. A 1.8-second warmup lets the sky and view transitions finish before sampling. The scrub preflight visits and checks the expected sky mode for every hour to warm the rendering path. Inputs are scheduled inside the page to keep browser automation round trips outside the scrub workload. This exercises the slider's application behavior after input delivery. Use actual gestures on a device to assess touch handling.
+
+## Reading the measurements
+
+- **`mainThread`** uses Chromium DevTools Protocol deltas with the `threadTicks` time domain. It reports renderer main-thread task time, JavaScript time, style recalculation and layout time, and counts for style recalculations and layouts. Task time includes other main-thread work and can overlap with the narrower timings. Use the recorded `windowMs` and `inputs` to check that you are comparing equivalent work.
+- **`cadence`** samples browser `requestAnimationFrame` intervals in a separate window with the same workload. It reports the number of intervals, median, 95th percentile, maximum and count above 25 ms. The 25 ms threshold is a descriptive indicator for a roughly 60 Hz run. Compare repeated samples because operating system scheduling and background work can move individual intervals.
+
+The CDP counters cover the whole document. Opening the hourly sheet changes what the browser renders, so the covered and visible rows show the cost of each screen state. Frame callback intervals describe main-thread cadence. Compositor-only animations can continue with low task time, and steady callbacks do not establish that each image was presented. This benchmark does not quantify compositor or GPU cost, memory bandwidth, energy consumption or battery life. For those questions, collect rendering and energy traces on physical target hardware with the same scene, brightness, thermal state and power settings. Use Safari on physical iOS hardware for Safari-specific acceptance.
