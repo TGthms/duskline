@@ -245,9 +245,12 @@
       var __ocA = getOpenCity(); if (__ocA) __ocA.alerts = pack.alerts;
       var openTitles = captureOpenAlertTitles();
       var existing = getDetailMods().querySelector('.weather-alerts');
+      const focused = existing && (existing === document.activeElement ||
+        existing.querySelector('[data-alert-refresh]:focus, [data-alert-retry]:focus'));
       var html = alertsBlockHtml(pack);
       if (!html) {
         if (existing) existing.remove();
+        if (focused) getDetailMods().querySelector('.weather-hourly-open')?.focus({preventScroll:true});
         return;
       }
       var wrap = document.createElement('div');
@@ -258,6 +261,11 @@
       else getDetailMods().insertAdjacentElement('afterbegin', node);
       restoreOpenAlertTitles(openTitles);
       bindAlertCollapseAnimation(getDetailMods());
+      if (focused) {
+        const target = node.querySelector('button:enabled');
+        if (!target) node.tabIndex = -1;
+        (target || node).focus({preventScroll:true});
+      }
     }
 
     function pointOnSegment(px, py, ax, ay, bx, by) {
@@ -839,12 +847,12 @@
       if (Array.isArray(alerts)) alerts = currentAlerts(alerts);
       if (!alerts || !alerts.length) {
         const pack = alertsOrPack && !Array.isArray(alertsOrPack) ? alertsOrPack : {};
+        if (!pack._alertsLoading && !pack.alertsPartial && (!failed || pack.alertsUnavailableReason === 'unsupported')) return '';
         let label = pack._alertsLoading ? t('weather.alertsLoading', 'Checking public alerts…')
+          : pack.alertsPartial ? t('weather.alertsPartial', 'Alert coverage is incomplete')
           : failed ? t(pack.alertsUnavailableReason === 'unsupported' ? 'weather.alertsUnsupported' : 'weather.alertsUnavailable', pack.alertsUnavailableReason === 'unsupported' ? 'Alert coverage unavailable for this place' : 'Could not check public alerts')
           : t('weather.alertsNone', 'No active public alerts reported');
         if (pack.alertsUnavailableReason === 'offline') label = t('weather.alertsOffline', 'Connect to check public alerts');
-        if (pack.alertsPartial) label = t('weather.alertsPartial', 'Alert coverage is incomplete');
-        if (!pack._alertsLoading && (!failed || pack.alertsUnavailableReason === 'unsupported')) return '';
         const stamp = pack.alertsFetchedAt ? new Date(pack.alertsFetchedAt).toLocaleTimeString(undefined, {hour: 'numeric', minute: '2-digit'}) : '';
         return '<div class="weather-alerts weather-alert-status" role="status" aria-live="polite">'
           + (pack._alertsLoading ? '<span class="loader" aria-hidden="true"></span>' : '')

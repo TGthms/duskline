@@ -17,7 +17,8 @@
         if (ends.length) expiryTimer = setTimeout(deps.repaint,Math.min(2147483647,Math.max(1,Math.min(...ends)-Date.now()+20)));
         const severity = /^(extreme|severe|moderate)$/i.test(first.severity) ? first.severity.toLowerCase() : 'minor';
         const count = alerts.length>1 ? ' · '+t('weather.alertsCount','{count} alerts').replace('{count}',String(alerts.length)) : '';
-        return '<button type="button" class="weather-home-alert" data-primary-alert data-severity="'+severity+'"><span>'+esc(t('weather.alerts','Public Alerts')+count)+'</span><strong>'+esc(first.event || t('weather.alert','Alert'))+'</strong><span aria-hidden="true">→</span></button>';
+        const coverage = pack.alertsPartial ? ' · '+t('weather.alertsPartial','Alert coverage is incomplete') : '';
+        return '<button type="button" class="weather-home-alert" data-primary-alert data-severity="'+severity+'"><span>'+esc(t('weather.alerts','Public Alerts')+count+coverage)+'</span><strong>'+esc(first.event || t('weather.alert','Alert'))+'</strong><span aria-hidden="true">→</span></button>';
       }
       if (pack.alertsError && pack.alertsUnavailableReason !== 'unsupported') {
         return '<div class="weather-home-alert-note"><span>'+esc(t('weather.alertsUnavailable','Could not check public alerts'))+'</span><button type="button" data-primary-alert-retry>'+esc(t('weather.retry','Retry'))+'</button></div>';
