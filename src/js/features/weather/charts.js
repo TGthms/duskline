@@ -448,6 +448,11 @@
       // Never invent negative headroom for non-negative series (precip/UV/humidity/wind)
       let min = dataMin;
       let max = dataMax;
+      // Provider daily extremes can extend the scale while hourly points stay sampled.
+      if (key === 'temperature_2m') {
+        if (Number.isFinite(chartOptions.domainLow)) min = Math.min(min, chartOptions.domainLow);
+        if (Number.isFinite(chartOptions.domainHigh)) max = Math.max(max, chartOptions.domainHigh);
+      }
       const padAmt = (max - min) * 0.14 || (nonNeg ? Math.max(max * 0.15, key === 'uv_index' ? 1 : 0.5) : 1);
       if (nonNeg) {
         // Humidity: 0–100 scale (readable). Precip/UV/wind: floor 0, headroom above max only.
@@ -463,8 +468,8 @@
           if (max <= 0) max = key === 'precipitation' ? 1 : 1;
         }
       } else {
-        min = dataMin - padAmt;
-        max = dataMax + padAmt;
+        min -= padAmt;
+        max += padAmt;
       }
       const span = (max - min) || 1;
 
