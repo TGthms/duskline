@@ -4,6 +4,10 @@
   if (!W || !W.active) return;
   const degrees = 180 / Math.PI;
   const unit = n => Math.min(1, Math.max(0, n));
+  const dayMs = 86400000;
+  const sunsetGraceMs = 20 * 60000;
+  const sunsetDays = new Map();
+  let cachedUtcDay;
 
   function astronomy(at, lat, lon) {
     if (!global.SunCalc || !Number.isFinite(lat) || !Number.isFinite(lon)) return null;
@@ -26,11 +30,10 @@
     if (!sun || ![startMs, endMs, lat, lon].every(Number.isFinite) || endMs <= startMs ||
         Math.abs(lat) > 90 || Math.abs(lon) > 180) return [];
 
-    const day = 86400000;
     const midpoint = startMs + (endMs - startMs) / 2;
     const boundaries = new Set([startMs, endMs]);
     // A civil day can include events from more than one solar day.
-    for (const offset of [-day, 0, day]) {
+    for (const offset of [-dayMs, 0, dayMs]) {
       const times = sun.getTimes(new Date(midpoint + offset), lat, lon);
       for (const key of ['sunrise', 'goldenHourEnd', 'goldenHour', 'sunset']) {
         const at = +times[key];
@@ -54,11 +57,43 @@
     return ranges;
   }
 
+  function sunsetSequence(cities, now = Date.now()) {
+    const sun = global.SunCalc;
+    const nowMs = +now;
+    const utcDay = Math.floor(nowMs / dayMs);
+    const cutoff = nowMs - sunsetGraceMs;
+    if (utcDay !== cachedUtcDay) {
+      sunsetDays.clear();
+      cachedUtcDay = utcDay;
+    }
+
+    return cities.map(city => {
+      const {lat, lon} = city;
+      if (!sun || ![cutoff, lat, lon].every(Number.isFinite) || Math.abs(lat) > 90 || Math.abs(lon) > 180) {
+        return {city, at:null};
+      }
+
+      // Use mean solar noon to pin SunCalc to the intended cycle at any longitude.
+      const longitudeOffset = lon / 360 * dayMs;
+      const day = Math.floor((nowMs + longitudeOffset) / dayMs);
+      const noon = (day + .5) * dayMs - longitudeOffset;
+      const key = `${lat},${lon}`;
+      let entry = sunsetDays.get(key);
+      if (entry?.noon !== noon) {
+        // A late summer sunset can fall after midnight of the next solar day.
+        const events = [-dayMs, 0, dayMs].map(offset => +sun.getTimes(new Date(noon + offset), lat, lon).sunset);
+        entry = {noon, events};
+        sunsetDays.set(key, entry);
+      }
+      return {city, at:entry.events.find(at => at >= cutoff) ?? null};
+    }).sort((a, b) => (a.at ?? Infinity) - (b.at ?? Infinity));
+  }
+
   function lighting(code, night, opts) {
     const at = opts.at ?? Date.now();
     const bodies = astronomy(at, opts.lat, opts.lon);
     const daylight = opts.sunset - opts.sunrise;
-    const solar = daylight > 0 && daylight < 86400000;
+    const solar = daylight > 0 && daylight < dayMs;
     const progress = unit(solar ? (at - opts.sunrise) / daylight : ((opts.hour ?? 12) - 6) / 14);
     const edge = Math.min(at - opts.sunrise, opts.sunset - at) / 60000;
     const elevation = bodies?.elevation ?? (solar ? edge / 5 : night ? -24 : 45);
@@ -110,5 +145,5 @@
     return data.active.includes(longitude * 181 + Math.round(lat) + 90);
   }
 
-  W.atmosphere = {astronomy, goldenHours, lighting, aurora};
+  W.atmosphere = {astronomy, goldenHours, sunsetSequence, lighting, aurora};
 })(window);

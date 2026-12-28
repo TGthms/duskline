@@ -1,4 +1,4 @@
-const CACHE = 'duskline-shell-v144';
+const CACHE = 'duskline-shell-v145';
 const SHELL = [
   './index.html',
   './privacy.html',
@@ -95,7 +95,7 @@ function navigationResponse(response) {
     status: response.status, statusText: response.statusText, headers: response.headers
   });
 }
-const LOCALES = 'duskline-locales-v94';
+const LOCALES = 'duskline-locales-v95';
 const LOCALE_LIMIT = 8; // Four recently used languages, weather + legal packs.
 function isLocale(url) {
   return /\/src\/js\/data\/(?:weather-packs|legal\/packs)\/[a-zA-Z-]+\.json$/.test(url.pathname);

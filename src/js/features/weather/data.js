@@ -414,7 +414,11 @@
         const key = cityKey(city), epoch = (airEpochs.get(key) || 0) + 1;
         airEpochs.set(key, epoch); return epoch;
       });
-      const url = AIR + '?latitude=' + cities.map(c=>c.lat).join(',') + '&longitude=' + cities.map(c=>c.lon).join(',') + '&current=us_aqi,pm2_5,pm10,european_aqi&timezone=auto';
+      // Include both ends of the next day's planning intervals on a primary
+      // request. Horizon and batches of saved places keep their light query.
+      const outlook = cities.length === 1 && deps.isPrimary?.(cities[0])
+        ? '&hourly=us_aqi,european_aqi&forecast_hours=25' : '';
+      const url = AIR + '?latitude=' + cities.map(c=>c.lat).join(',') + '&longitude=' + cities.map(c=>c.lon).join(',') + '&current=us_aqi,pm2_5,pm10,european_aqi&timezone=auto' + outlook;
       const promise = fetchJson(url, signal).catch(function () { return null; });
       return function (packs) {
         const ready = promise.then(function (raw) {
