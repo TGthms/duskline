@@ -933,8 +933,7 @@ test('light air quality sheet uses readable dark band colors', async ({ page }) 
 });
 
 test('weather map exposes the active surface with Lucide controls and selectable layers @core', async ({ page }) => {
-  await stubWeather(page, null);
-  await page.route('https://tiles.openfreemap.org/**', route => route.abort());
+  await instrumentMap(page);
   await page.goto('/');
   const locationControl = await page.locator('#weatherLocate').evaluate(element => {
     const rect = element.getBoundingClientRect();
@@ -960,10 +959,16 @@ test('weather map exposes the active surface with Lucide controls and selectable
   await page.mouse.move(8, 100);
   await attemptUserScroll(page,500);
   await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(backgroundPosition);
-  await expect(dialog.locator('[data-weather-layer="temperature"]')).toHaveAttribute('aria-pressed', 'true');
-  await dialog.locator('[data-weather-layer="wind"]').click();
-  await expect(dialog.locator('[data-weather-layer="wind"]')).toHaveAttribute('aria-pressed', 'true');
-  await expect(dialog.locator('#weatherMapGradient')).toHaveAttribute('data-layer', 'wind');
+  await expect(dialog).toHaveAttribute('data-map-state', /ready|fallback/, {timeout:15000});
+  if (await dialog.getAttribute('data-map-state') === 'ready') {
+    await expect(dialog.locator('[data-weather-layer="temperature"]')).toHaveAttribute('aria-pressed', 'true');
+    await dialog.locator('[data-weather-layer="wind"]').click();
+    await expect(dialog.locator('[data-weather-layer="wind"]')).toHaveAttribute('aria-pressed', 'true');
+    await expect(dialog.locator('#weatherMapGradient')).toHaveAttribute('data-layer', 'wind');
+  } else {
+    await expect(dialog.locator('#weatherMapLayers')).toBeHidden();
+    await expect(dialog.locator('#weatherMapFallback')).toBeVisible();
+  }
   await expect(dialog.locator('#weatherMapZoomIn svg use')).toHaveAttribute('href', '#lucide-zoom-in');
 
   await page.keyboard.press('Escape');
@@ -981,6 +986,9 @@ test('weather map falls back to the offline atlas when map tiles fail', async ({
   await expect(page.locator('#weatherMapFallback')).toBeVisible({ timeout: 15000 });
   await expect(page.locator('#weatherMapStatus')).toContainText('Detailed tiles unavailable',{timeout:15000});
   await expect(page.locator('#weatherMapCredit')).toContainText('Offline world map');
+  await expect(page.locator('#weatherMapLayers')).toBeHidden();
+  await expect(page.locator('#weatherMapTimeOutput')).toContainText('Weather layers are unavailable');
+  await expect(page.locator('#weatherMapTime')).not.toHaveAttribute('aria-valuetext', /.+/);
   await expect(page.locator('#weatherMapFallback .weather-map-fallback-marker').first()).toBeVisible();
   await page.locator('#weatherMapPlacesSummary').click();
   await expect(page.locator('#weatherMapPlaces .weather-map-place').first()).toBeVisible();
@@ -1804,14 +1812,21 @@ test('temperature-mode changes preserve the sheet scroll position',async ({page}
 
 test('search and actions align, all controls keep one row, and the gear matches icon weight',async ({page})=>{
   await stubWeather(page,null);await page.goto('/');
-  for(const width of [320,360,390,480,640,768,1024,1440]) {
+  for(const width of [320,360,390,480,640,768,959,960,1024,1440]) {
     await page.setViewportSize({width,height:900});
     const layout=await page.locator('.weather-toolbar').evaluate(toolbar=>{
       const search=toolbar.querySelector('.weather-search-wrap').getBoundingClientRect();
       const controls=[...toolbar.querySelector('.weather-toolbar-actions').children].filter(el=>!el.hidden).map(el=>el.getBoundingClientRect());
-      return {search:search.x,start:controls[0].x,centers:controls.map(b=>b.y+b.height/2),right:Math.max(...controls.map(b=>b.right)),page:document.documentElement.scrollWidth};
+      return {search:search.x,searchRight:search.right,searchCenter:search.y+search.height/2,
+        start:controls[0].x,centers:controls.map(b=>b.y+b.height/2),
+        right:Math.max(...controls.map(b=>b.right)),page:document.documentElement.scrollWidth};
     });
-    expect(Math.abs(layout.search-layout.start)).toBeLessThan(1);
+    if (width >= 960) {
+      expect(Math.abs(layout.searchRight + 12 - layout.start)).toBeLessThan(1);
+      expect(Math.abs(layout.searchCenter - layout.centers[0])).toBeLessThan(1);
+    } else {
+      expect(Math.abs(layout.search-layout.start)).toBeLessThan(1);
+    }
     expect(Math.max(...layout.centers)-Math.min(...layout.centers)).toBeLessThan(1);
     expect(layout.right).toBeLessThanOrEqual(width);expect(layout.page).toBeLessThanOrEqual(width);
   }
@@ -1838,7 +1853,7 @@ async function instrumentMap(page) {
 
 test('cached model map selects the matching forecast frame and distinguishes amount from chance', async ({page}) => {
   await instrumentMap(page);
-  await page.clock.setFixedTime(new Date('2026-11-19T07:15:00Z'));
+  await page.clock.install({time:new Date('2026-11-19T07:58:00Z')});
   await page.addInitScript(() => localStorage.setItem('duskline-weather-precip', 'mm'));
   const palettes = require('../tools/weather-tiles/palettes.json');
   const frames = Array.from({length:24}, (_, index) => iso(index + 1, Date.parse('2026-11-19T00:00:00Z'))
@@ -1882,6 +1897,8 @@ test('cached model map selects the matching forecast frame and distinguishes amo
   await expect(page.locator('#weatherMapLegendTitle')).toHaveText('Precipitation · mm/h');
   await expect(time).toBeEnabled();
   await expect(status).toBeHidden();
+  const timeOutput = page.locator('#weatherMapTimeOutput');
+  await expect(timeOutput).toContainText(/^Now · .*0?7:00.*UTC/);
 
   await time.evaluate(input => {
     for (const value of ['1','2','3']) {
@@ -1890,9 +1907,9 @@ test('cached model map selects the matching forecast frame and distinguishes amo
     }
   });
   await expect.poll(() => modelRequests.some(url => url.includes('/2026111910/precipitation/'))).toBe(true);
-  await expect(page.locator('#weatherMapTimeOutput')).toContainText(/0?7:00.*UTC/);
+  await expect(timeOutput).toContainText(/^Showing .*0?7:00.*UTC/);
   await expect(time).toHaveAttribute('aria-valuetext', /10:00.*UTC/);
-  await expect(status).toContainText(/10:00.*UTC/);
+  await expect(status).toContainText(/Loading nearby forecast… · Selected .*10:00.*UTC/);
   expect(modelRequests.some(url => url.includes('/2026111909/precipitation/'))).toBe(false);
   expect(modelRequests.some(url => url.includes('/2026111911/precipitation/'))).toBe(false);
   const visiblePrecipitationFrame = () => page.evaluate(() => {
@@ -1903,7 +1920,8 @@ test('cached model map selects the matching forecast frame and distinguishes amo
   expect(await visiblePrecipitationFrame()).toEqual(['2026111907']);
   releaseReplacement();
   await expect(status).toBeHidden();
-  await expect(page.locator('#weatherMapTimeOutput')).toContainText(/10:00.*UTC/);
+  await expect(timeOutput).toContainText(/10:00.*UTC/);
+  await expect(timeOutput).not.toContainText('Showing');
   expect(await visiblePrecipitationFrame()).toEqual(['2026111910']);
   await expect.poll(() => modelRequests.filter(url => url.includes('/2026111911/precipitation/')).length).toBeGreaterThan(0);
   expect(modelRequests.filter(url => url.includes('/2026111911/precipitation/')).length).toBeLessThanOrEqual(4);
@@ -1922,6 +1940,11 @@ test('cached model map selects the matching forecast frame and distinguishes amo
   await precip.click();
   await expect(status).toBeHidden();
   await expect.poll(() => page.evaluate(() => window.__mapForTest.getStyle().layers.some(item => item['source-layer'] === 'wind'))).toBe(false);
+
+  await page.clock.fastForward(2 * 60 * 1000);
+  await expect(time).toHaveValue('2');
+  await expect(timeOutput).toContainText(/10:00.*UTC/);
+  expect(await visiblePrecipitationFrame()).toEqual(['2026111910']);
 
   breakTiles = true;
   await time.fill('5');
@@ -2422,9 +2445,9 @@ test('map history, attribution keyboard access, landscape space and AQI source a
  await page.setViewportSize({width:844,height:390});await page.goto('/');await page.locator('#weatherMapOpen').click();
  await expect(page.locator('#weatherMap')).toHaveAttribute('data-map-state',/ready|fallback/,{timeout:15000});
  expect(await page.locator('.weather-map-stage').evaluate(el=>el.getBoundingClientRect().height)).toBeGreaterThanOrEqual(140);
- await page.locator('[data-weather-layer="aqi"]').click();
- await expect(page.locator('#weatherMapLegendTitle')).toContainText('US AQI');
  if(await page.locator('#weatherMap').getAttribute('data-map-state')==='ready') {
+  await page.locator('[data-weather-layer="aqi"]').click();
+  await expect(page.locator('#weatherMapLegendTitle')).toContainText('US AQI');
   await expect.poll(()=>airQueries.length).toBeGreaterThan(0);
   expect(airQueries[0].searchParams.get('domains')).toBe('cams_global');
   expect(airQueries[0].searchParams.get('forecast_hours')).toBe('14');
@@ -2440,6 +2463,7 @@ test('map history, attribution keyboard access, landscape space and AQI source a
   await page.locator('#weatherMapCredit a').first().focus();await expect(page.locator('#weatherMapCredit a').first()).toBeFocused();
  } else {
   // Offline fallback replaces the credit links with plain-text attribution; verify that instead of a focusable link.
+  await expect(page.locator('#weatherMapLayers')).toBeHidden();
   await expect(page.locator('#weatherMapCredit')).toContainText('Offline world map');
  }
  await page.goBack();await expect(page.locator('#weatherMap')).toBeHidden();
@@ -2831,4 +2855,30 @@ test('sky preview follows forecast hours, exports the selected city and restores
   await page.locator('[data-sheet="sun"]').click();
   await expect(page.locator('.wx-astronomy')).toContainText('Next full moon');
   await expect(page.locator('.wx-lunar-disc')).toBeVisible();
+});
+
+test('map rebases a cached grid at the hour even if the next request fails', async ({page,browserName}) => {
+  test.skip(browserName === 'firefox', noWebGLReason);
+  await instrumentMap(page);
+  await page.clock.install({time:new Date('2026-11-19T07:50Z')});
+  await page.route('**/api/map-tiles/v1/manifest.json', route => route.fulfill({status:503}));
+  let requests = 0;
+  await page.route('https://api.open-meteo.com/**',route => {
+    const params = new URL(route.request().url()).searchParams;
+    if (params.get('cell_selection') !== 'nearest') return route.fallback();
+    if (++requests > 1) return route.fulfill({status:503});
+    const time = [7,8,9].map(h => '2026-11-19T0'+h+':00');
+    const json = params.get('latitude').split(',').map(() => ({hourly:{time,temperature_2m:[1,10,13]}}));
+    return route.fulfill({json});
+  });
+  await page.goto('/');
+  await page.locator('#weatherMapOpen').click();
+  const output = page.locator('#weatherMapTimeOutput');
+  await expect(output).toHaveText(/Now.*7:00.*UTC/);
+  await expect.poll(()=>page.evaluate(()=>window.__rasterUploads?.length || 0)).toBeGreaterThan(0);
+  const uploads = await page.evaluate(()=>window.__rasterUploads.length);
+  await page.clock.fastForward(601000);
+  await expect.poll(()=>requests).toBeGreaterThan(1);
+  await expect(output).toHaveText(/Now.*8:00.*UTC/);
+  await expect.poll(()=>page.evaluate(()=>window.__rasterUploads.length)).toBeGreaterThan(uploads);
 });

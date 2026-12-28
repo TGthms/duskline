@@ -38,10 +38,9 @@
     var releaseTimer = 0;
     var recoveryTimer = 0;
     var recoveryAttempts = 0;
-    var mapTimeZone = 'UTC';
     var selectedLayer = 'temperature';
     var selectedOffset = 0;
-    var baseIndex = 0;
+    let selectedForecastHour = null;
     var maxOffset = 12;
     var places = [];
     var activeGrid = null;
@@ -49,6 +48,7 @@
     var moveTimer = 0;
     var styleTimer = 0;
     var requestTimer = 0;
+    let gridRefresh = 0;
     var feedbackTimer = 0;
     var renderFrame = 0;
     var longPressTimer = 0;
@@ -96,6 +96,7 @@
     var MAPLIBRE_CSS = 'assets/vendor/maplibre-gl/maplibre-gl.css';
     var sampleCache = new Map();
     var lastCamera = null;
+    const HOUR_MS = 3600000;
     const samplingSteps = [.025,.05,.1,.25,.5,1,2,5,10,20,45,90];
 
     function t(key, fallback) {
@@ -192,6 +193,7 @@
       clearTimeout(moveTimer);
       clearTimeout(styleTimer);
       clearTimeout(requestTimer);
+      clearTimeout(gridRefresh);
       clearTimeout(modelTimer);
       clearTimeout(modelRefresh);
       cancelCatalogRequest();
@@ -675,14 +677,23 @@
       } else params.set('forecast_days', '2');
       return (geometry.kind === 'aqi' ? 'https://air-quality-api.open-meteo.com/v1/air-quality?' : 'https://api.open-meteo.com/v1/forecast?') + params.toString();
     }
-    function valueAtOrNearNow(times) {
+    function currentHour(now) {
+      return Math.floor(now / HOUR_MS) * HOUR_MS;
+    }
+    function forecastInstant(iso) {
+      const stamp = String(iso);
+      return Date.parse(/(?:Z|[+-]\d{2}:\d{2})$/i.test(stamp) ? stamp : stamp + 'Z');
+    }
+    function valueAtOrNearNow(times, now = Date.now()) {
       if (!times || !times.length) return 0;
-      var currentHour = Math.floor(Date.now() / 3600000) * 3600000;
-      var result = times.findIndex(function (time) {
-        var date = new Date(String(time) + 'Z').getTime();
-        return Number.isFinite(date) && date >= currentHour;
-      });
-      return result >= 0 ? result : 0;
+      const hour = currentHour(now);
+      let latest = 0;
+      for (let index = 0; index < times.length; index++) {
+        const instant = forecastInstant(times[index]);
+        if (instant >= hour) return index;
+        if (Number.isFinite(instant)) latest = index;
+      }
+      return latest;
     }
     function fetchWeatherGrid(geometry) {
       var now = Date.now();
@@ -724,8 +735,7 @@
         var availablePoint = geometry.points.find(point=>point.hourly && point.hourly.time && point.hourly.time.length);
         var times = availablePoint && availablePoint.hourly.time || [];
         if (!times.length) throw new Error('Forecast timestamps unavailable');
-        var index = valueAtOrNearNow(times);
-        var grid = { geometry: geometry, times: times, baseIndex: index, fetchedAt: Date.now() };
+        var grid = { geometry: geometry, times: times, fetchedAt: Date.now() };
         cachedGrids.set(geometry.key, { grid: grid, fetchedAt: Date.now() });
         while (cachedGrids.size > 4) cachedGrids.delete(cachedGrids.keys().next().value);
         applyGrid(grid);
@@ -951,55 +961,80 @@
       renderFrame = global.requestAnimationFrame
         ? global.requestAnimationFrame(render) : global.setTimeout(render, 16);
     }
-    function formatTime(iso) {
-      if (!iso) return t('weather.now', 'Now');
-      var stamp = new Date(String(iso) + 'Z');
-      if (!Number.isFinite(stamp.getTime())) return String(iso).slice(-5);
-      try {
-        var options = { hour: 'numeric', minute: '2-digit', timeZone: mapTimeZone, timeZoneName: 'short' };
-        return stamp.toLocaleTimeString(typeof deps.localeTag === 'function' ? deps.localeTag() : 'en-US', options);
-      } catch (e) { return stamp.toLocaleTimeString([], { hour: 'numeric' }); }
-    }
-    function formatLocalTime(iso) {
+    function formatForecastTime(iso, now, utc) {
       if (!iso) return '';
-      var stamp = new Date(String(iso) + 'Z');
-      if (!Number.isFinite(stamp.getTime())) return '';
+      const stamp = new Date(forecastInstant(iso));
+      if (!Number.isFinite(stamp.getTime())) return utc ? String(iso).slice(-5) : '';
+      const today = new Date(now);
+      const differentDay = utc ? stamp.toISOString().slice(0, 10) !== today.toISOString().slice(0, 10)
+        : stamp.toDateString() !== today.toDateString();
+      const options = { hour: 'numeric', minute: '2-digit', timeZoneName: 'short' };
+      if (utc) options.timeZone = 'UTC';
+      if (differentDay) Object.assign(options, { month: 'short', day: 'numeric' });
       try {
-        return new Intl.DateTimeFormat(typeof deps.localeTag === 'function' ? deps.localeTag() : undefined, {
-          hour: 'numeric', minute: '2-digit', timeZoneName: 'short'
-        }).format(stamp);
-      } catch (e) { return stamp.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }); }
+        return new Intl.DateTimeFormat(deps.localeTag?.() || 'en-US', options).format(stamp);
+      } catch (e) { return new Intl.DateTimeFormat(undefined, options).format(stamp); }
     }
-    function frameTimeLabel(iso, currentHour) {
+    function formatTime(iso, now = Date.now()) {
+      return formatForecastTime(iso, now, true);
+    }
+    function formatLocalTime(iso, now = Date.now()) {
+      return formatForecastTime(iso, now, false);
+    }
+    function frameTimeLabel(iso, now = Date.now()) {
       if (!iso) return '';
-      const local = formatLocalTime(iso);
-      const prefix = iso === currentHour ? t('weather.now', 'Now') + ' · ' : '';
-      return prefix + formatTime(iso) + (local ? ' · ' + local : '');
+      const local = formatLocalTime(iso, now);
+      const prefix = forecastInstant(iso) === currentHour(now) ? t('weather.now', 'Now') + ' · ' : '';
+      return prefix + formatTime(iso, now) + (local ? ' · ' + local : '');
     }
     function updateTimeOutput(grid) {
       if (!grid || !grid.times?.length) return;
-      const currentHour = grid.times[grid.baseIndex];
-      const selectedHour = grid.times[Math.min(grid.times.length - 1, grid.baseIndex + selectedOffset)];
-      if (timeInput) timeInput.setAttribute('aria-valuetext', frameTimeLabel(selectedHour, currentHour));
+      const now = Date.now();
+      const selectedHour = grid.times[grid.baseIndex + selectedOffset];
+      const selectedLabel = frameTimeLabel(selectedHour, now);
+      if (timeInput) timeInput.setAttribute('aria-valuetext', selectedLabel);
       const displayedHour = grid === modelTimeline
         ? modelFrame && modelFrame.layer === selectedLayer && isoTileHour(modelFrame.stamp)
         : selectedHour;
-      if (timeOutput) timeOutput.textContent = frameTimeLabel(displayedHour, currentHour);
+      if (timeOutput) {
+        if (displayedHour === selectedHour) timeOutput.textContent = selectedLabel;
+        else if (displayedHour) {
+          timeOutput.textContent = t('weather.mapShowing', 'Showing {time}').replace('{time}', frameTimeLabel(displayedHour, now));
+        } else timeOutput.textContent = '';
+      }
     }
     function showModelLoading() {
       const hour = modelTimeline.times[modelTimeline.baseIndex + selectedOffset];
-      setStatus(t('weather.mapLoadingWeather', 'Loading nearby forecast…') + ' · ' + formatTime(hour), true, true);
+      const selected = t('weather.mapSelected', 'Selected {time}').replace('{time}', formatTime(hour));
+      setStatus(t('weather.mapLoadingWeather', 'Loading nearby forecast…') + ' · ' + selected, true, true);
+      setBusy(true);
     }
     function syncTimeControl(grid) {
-      if (!timeInput) return;
       var available = Math.max(0, (grid.times || []).length - grid.baseIndex - 1);
       maxOffset = Math.min(12, available);
-      selectedOffset = Math.max(0, Math.min(selectedOffset, maxOffset));
-      timeInput.max = String(maxOffset);
-      timeInput.value = String(selectedOffset);
-      timeInput.disabled = maxOffset < 1;
+      const previousIndex = selectedForecastHour === null ? -1
+        : grid.times.findIndex(time => forecastInstant(time) === selectedForecastHour);
+      const previousOffset = previousIndex - grid.baseIndex;
+      selectedOffset = previousOffset >= 0 && previousOffset <= maxOffset ? previousOffset : 0;
+      if (previousOffset < 0 || previousOffset > maxOffset) selectedForecastHour = null;
+      if (timeInput) {
+        timeInput.max = String(maxOffset);
+        timeInput.value = String(selectedOffset);
+        timeInput.disabled = maxOffset < 1;
+      }
       updateTimeOutput(grid);
       if (timeLabel) timeLabel.textContent = t('weather.mapForecastHour', 'Forecast hour · UTC');
+    }
+    function scheduleGridRefresh() {
+      clearTimeout(gridRefresh);
+      const now = Date.now();
+      gridRefresh = setTimeout(function () {
+        if (!isOpen || !activeGrid || document.visibilityState === 'hidden') return;
+        // The cached grid may already cover the new hour, even when its
+        // replacement is delayed or unavailable.
+        applyGrid(activeGrid);
+        requestVisibleWeather();
+      }, currentHour(now) + HOUR_MS - now);
     }
     function precipRate(value) {
       const unit = deps.precipUnit?.() || 'mm';
@@ -1077,9 +1112,9 @@
       if (!grid || !isOpen || modelTimeline || (selectedLayer === 'aqi') !== (grid.geometry.kind === 'aqi')) return;
       grid.baseIndex = valueAtOrNearNow(grid.times);
       activeGrid = grid;
-      baseIndex = grid.baseIndex;
-      if (map && map.getSource(RASTER_ID)) scheduleWeatherImage(grid);
       syncTimeControl(grid);
+      scheduleGridRefresh();
+      if (map && map.getSource(RASTER_ID)) scheduleWeatherImage(grid);
       legendForLayer(selectedLayer);
       if(contextCity && contextMenu && !contextMenu.hidden) paintContextCity(contextCity,contextMenu.getAttribute('aria-busy') === 'true');
       if (rendererReady) { setStatus('', false); setBusy(false); }
@@ -1282,6 +1317,7 @@
       if (pendingModelFrame?.key === key) return;
       discardPendingModelFrame();
       if (modelFrame?.key === key) {
+        updateTimeOutput(modelTimeline);
         if (rendererReady) { setStatus('', false); setBusy(false); }
         return;
       }
@@ -1297,7 +1333,6 @@
       const pending = { id, key, run:catalog.run, stamp:frame, layer:selectedLayer, tiles:new Set() };
       pendingModelFrame = pending;
       showModelLoading();
-      setBusy(true);
       pending.timeout = setTimeout(() => useGridFallback(pending), 14000);
       try {
         map.addSource(id, { type:'raster', tiles:[uri], tileSize:catalog.tileSize, maxzoom:catalog.maxZoom });
@@ -1317,6 +1352,7 @@
     }
     function applyModel(base) {
       cancelGridRequest();
+      clearTimeout(gridRefresh);
       activeGrid = null;
       if (!modelTimeline) lastRaster = null;
       if (map.getLayer(RASTER_ID)) map.setPaintProperty(RASTER_ID,'raster-opacity',0);
@@ -1328,7 +1364,8 @@
       }
       showModelFrame();
       clearTimeout(modelRefresh);
-      modelRefresh = setTimeout(requestVisibleWeather, 60000);
+      const now = Date.now();
+      modelRefresh = setTimeout(requestVisibleWeather, Math.min(60000, currentHour(now) + HOUR_MS - now));
     }
     function modelBaseIndex(now) {
       return catalog?.frames.indexOf(formatTileHour(now)) ?? -1;
@@ -1593,6 +1630,7 @@
     }
     function disposeRenderer() {
       clearTimeout(releaseTimer);
+      clearTimeout(gridRefresh);
       cancelCatalogRequest();
       clearModel();
       if (map) { try { map.remove(); } catch (error) {} }
@@ -1618,6 +1656,8 @@
     }
     function useFallback(reason, retryable = true) {
       if (!isOpen || fallbackActive) return;
+      if (layerHost?.contains(document.activeElement) || canvasHost?.contains(document.activeElement) ||
+          document.activeElement === timeInput) focusMap();
       fallbackActive = true;
       root.classList.remove('is-map-ready');root.dataset.mapState='fallback';
       mapLoadGeneration++;
@@ -1629,8 +1669,11 @@
       renderFrame = 0;
       disposeRenderer();
       activeGrid = null;
-      if (timeInput) timeInput.disabled = true;
-      if (timeOutput) timeOutput.textContent = '';
+      if (timeInput) {
+        timeInput.disabled = true;
+        timeInput.removeAttribute('aria-valuetext');
+      }
+      if (timeOutput) timeOutput.textContent = t('weather.mapWeatherUnavailable','Weather layers are unavailable right now.');
       if (canvasHost) canvasHost.hidden = true;
       if (fallbackHost) { fallbackHost.hidden = false; renderFallbackPlaces(); }
       if (mapControls) mapControls.hidden = false;
@@ -1649,7 +1692,6 @@
       deferredMapOptions = null;
       if (global.navigator && global.navigator.onLine === false) { useFallback(); return; }
       var city = selectedCity(options);
-      mapTimeZone = 'UTC';
       var center = lastCamera ? lastCamera.center : [Number(city.lon), Number(city.lat)];
       if (!Number.isFinite(center[0]) || !Number.isFinite(center[1])) center = [-74.006, 40.713];
       if (canvasHost) canvasHost.hidden = false;
@@ -1687,7 +1729,10 @@
           if (geographicLayers.length && !instance.queryRenderedFeatures({layers:geographicLayers}).length) return;
           rendererReady = true;
           root.classList.add('is-map-ready');root.dataset.mapState='ready';
-          if (fallbackHost) fallbackHost.hidden=true;
+          if (fallbackHost) {
+            if (fallbackHost.contains(document.activeElement)) instance.getCanvas().focus({preventScroll:true});
+            fallbackHost.hidden=true;
+          }
           clearTimeout(styleTimer);
           instance.off('render',revealGeography);
           if (activeGrid || (modelFrame && !pendingModelFrame)) { setStatus('',false);setBusy(false); }
@@ -1752,6 +1797,7 @@
       if (!isOpen) { if (document.visibilityState === 'hidden') disposeRenderer(); return; }
       if (document.visibilityState === 'hidden') {
         clearTimeout(recoveryTimer);
+        clearTimeout(gridRefresh);
         clearTimeout(modelTimer);
         clearTimeout(modelRefresh);
         cancelCatalogRequest();
@@ -1765,7 +1811,7 @@
         return;
       }
       if (deferredMapOptions) { loadCityMap(deferredMapOptions); return; }
-      if (activeGrid) scheduleWeatherImage(activeGrid);
+      if (activeGrid) applyGrid(activeGrid);
       if (fallbackActive) { scheduleRecovery(); return; }
       if (map) map.resize();
       if (map && !rendererReady) {
@@ -1820,7 +1866,11 @@
         if (fallbackHost) fallbackHost.hidden = true;
         map.resize();map.triggerRepaint();
         if (activeGrid && Date.now()-activeGrid.fetchedAt < 8*60*1000) applyGrid(activeGrid);
-        else if (!modelFrame) { setStatus(t('weather.mapLoadingWeather', 'Loading nearby forecast…'),true,true);setBusy(true); }
+        else if (!modelFrame) {
+          if (activeGrid) { updateTimeOutput(activeGrid); scheduleGridRefresh(); }
+          setStatus(t('weather.mapLoadingWeather', 'Loading nearby forecast…'), true, true);
+          setBusy(true);
+        }
         requestVisibleWeather();
       } else loadCityMap(options || {});
     }
@@ -1829,7 +1879,14 @@
       try{localStorage.setItem('duskline-map-hint-seen','true');}catch(error){}
     }
     const hintClose=document.getElementById('weatherMapHintClose');
-    if(hintClose) hintClose.addEventListener('click',dismissHint);
+    if(hintClose) hintClose.addEventListener('click', () => {
+      if (document.activeElement === hintClose) {
+        const surface = rendererReady ? map?.getCanvas() : fallbackHost;
+        surface?.focus({preventScroll:true});
+        if (document.activeElement !== surface) focusMap();
+      }
+      dismissHint();
+    });
     if (closeButton) closeButton.addEventListener('click', close);
     if (zoomInButton) zoomInButton.addEventListener('click', function () {
       if (fallbackActive) { fallbackZoom = Math.min(6, fallbackZoom * 1.4); fitFallback(); return; }
@@ -1861,6 +1918,8 @@
       else if (!modelTimeline) {
         cancelGridRequest();
         activeGrid = null;
+        lastRaster = null;
+        clearTimeout(gridRefresh);
         if (map?.getLayer(RASTER_ID)) map.setPaintProperty(RASTER_ID,'raster-opacity',0);
         if (timeInput) timeInput.disabled = true;
         if (timeOutput) timeOutput.textContent = '';
@@ -1871,6 +1930,10 @@
       var next = Math.max(0, Math.min(maxOffset, Number(timeInput.value) || 0));
       var stepped = next !== selectedOffset;
       selectedOffset = next;
+      if (stepped) {
+        const timeline = modelTimeline || activeGrid;
+        selectedForecastHour = next && timeline ? forecastInstant(timeline.times[timeline.baseIndex + next]) : null;
+      }
       if (stepped && W.haptics) W.haptics.detent();
       if (modelTimeline && stepped) {
         hideContextMenu(false);
@@ -1920,6 +1983,8 @@
         palette: palette,
         formatTime: formatTime,
         formatLocalTime: formatLocalTime,
+        frameTimeLabel,
+        valueAtOrNearNow,
         renderDimensions: renderDimensions,
         renderPixels: renderPixels,
         distanceKm: distanceKm,

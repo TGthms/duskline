@@ -163,7 +163,10 @@ test('map gesture guidance can be dismissed and stays dismissed @core',async({pa
   await page.locator('#weatherMapOpen').click();
   const hint=page.locator('#weatherMapHint');await expect(hint).toBeVisible();
   await expect(hint).toContainText(/map|place/);
-  await page.locator('#weatherMapHintClose').click();await expect(hint).toBeHidden();
+  await expect(page.locator('#weatherMap')).toHaveAttribute('data-map-state',/ready|fallback/);
+  await page.getByRole('button',{name:'Dismiss map tip'}).press('Enter');
+  await expect(hint).toBeHidden();
+  await expect(page.locator('#weatherMapFallback:focus, #weatherMapCanvas canvas:focus, #weatherMapClose:focus')).toHaveCount(1);
   await closeMap(page);await page.locator('#weatherMapOpen').click();await expect(hint).toBeHidden();
 });
 

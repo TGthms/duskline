@@ -60,6 +60,28 @@ test('map raster work is resolution-capped on phones and forecast timestamps exp
   assert.match(map.helpers.formatLocalTime(iso), /\d{1,2}:\d{2}/);
 });
 
+test('map labels only the actual forecast hour as Now and dates each zone after midnight', () => {
+  const { frameTimeLabel, formatTime, formatLocalTime } = loadMapFactory().helpers;
+  const now = Date.parse('2026-11-19T23:15Z');
+  assert.match(frameTimeLabel('2026-11-19T23:00', now), /^Now/);
+  assert.match(frameTimeLabel('2026-11-19T23:00:00.000Z', now), /^Now/);
+  assert.doesNotMatch(frameTimeLabel('2026-11-19T22:00', now), /Now/);
+  assert.doesNotMatch(frameTimeLabel('2026-11-20T00:00', now), /Now/);
+  assert.match(formatTime('2026-11-20T00:00', now), /Nov 20.*12:00.*UTC/);
+  const localNow = new Date(2026, 9, 31, 23, 15);
+  const localMidnight = new Date(2026, 10, 1).toISOString();
+  assert.match(formatLocalTime(localMidnight, localNow.getTime()), /Nov 1.*12:00/);
+});
+
+test('map grid starts at the current UTC hour, the next available hour, or the latest past hour', () => {
+  const { valueAtOrNearNow } = loadMapFactory().helpers;
+  const times = ['2026-11-19T22:00', '2026-11-19T23:00Z', '2026-11-20T00:00', '2026-11-20T01:00'];
+  assert.equal(valueAtOrNearNow(times, Date.parse('2026-11-19T23:15Z')), 1);
+  assert.equal(valueAtOrNearNow(times, Date.parse('2026-11-20T00:15Z')), 2);
+  assert.equal(valueAtOrNearNow(times.slice(2), Date.parse('2026-11-19T23:15Z')), 0);
+  assert.equal(valueAtOrNearNow([...times, 'invalid'], Date.parse('2026-11-20T03:15Z')), 3);
+});
+
 test('map legend tick marks follow the actual palette thresholds', () => {
   const map = loadMapFactory();
   const temperature = map.helpers.legendConfig('temperature');

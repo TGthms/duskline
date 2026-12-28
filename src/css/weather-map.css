@@ -327,3 +327,34 @@ html[data-motion-effective="off"] .weather-map-overlay { transition: none; }
 .weather-map-legend-values {line-height:1.2;}
 
 .weather-map-overlay:not(.is-map-ready) .weather-map-canvas {pointer-events:none;}
+
+/* Preserve the map area while exposing every layer on a narrow phone. */
+@media (max-width:520px) {
+  .weather-map-toolbar { display:flex; gap:8px; }
+  .weather-map-layers {
+    display:grid;
+    grid-template-columns:repeat(2,minmax(0,1fr));
+    gap:5px;
+    overflow:visible;
+  }
+  .weather-map-layers button {
+    min-width:0;
+    white-space:normal;
+    overflow-wrap:anywhere;
+    line-height:1.2;
+    padding:4px 6px;
+    border-radius:15px;
+  }
+  .weather-map-place-picker { flex:0 0 44px; width:44px; margin-inline-start:auto; }
+  .weather-map-place-picker > summary { box-sizing:border-box; width:44px; padding:0; justify-content:center; }
+  .weather-map-place-picker > summary span,.weather-map-place-picker > summary::after { display:none; }
+  .weather-map-places-icon { display:block; width:18px; height:18px; }
+  .weather-map-places { inset-inline-start:auto; inset-inline-end:0; width:min(340px,calc(100vw - 36px)); }
+}
+.weather-map-overlay[data-map-state="fallback"] :is(.weather-map-layers,.weather-map-legend,.weather-map-time-label,.weather-map-time input) {
+  display:none;
+}
+.weather-map-overlay[data-map-state="fallback"] .weather-map-time {
+  grid-column:1/-1;
+  display:block;
+}
