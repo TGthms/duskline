@@ -68,3 +68,43 @@ test('snapshot writes coalesce away from UI work and flush explicitly before lea
  assert.equal(writes,0);assert.equal(store.find(city).weather.current.temperature_2m,21);
  store.flush();assert.equal(writes,1);scheduled();assert.equal(writes,1);
 });
+
+test('earlier daily readings use the same provider and date and expire without persisting a second copy',()=>{
+  const city={name:'Tokyo'}, start=Date.parse('2026-10-06T13:00Z'),hour=3600000;
+  let time=start, stored;
+  const deps={storage:{getItem:()=>stored,setItem:(_,value)=>{stored=value;}},
+    cityKey:c=>c.name,sameCity:(a,b)=>a.name===b.name,now:()=>time};
+  const create=factory();
+  let store=create(deps);
+  const day='2026-10-07';
+  function save(high,source='open-meteo') {
+    const pack={city,source,fetchedAt:time,weather:{timezone:'Asia/Tokyo',
+      daily:{time:[day,'2026-10-08'],temperature_2m_max:[high,null],temperature_2m_min:[0,0]}}};
+    store.save(pack);
+    return pack;
+  }
+  save(12);
+  store=create(deps);
+  time+=hour/2;
+  assert.equal(store.earlier(save(14),day),null);
+  time+=hour;
+  const pack=save(16);
+  assert.deepEqual({...store.earlier(pack,day)},{high:12,low:0,at:start});
+  assert.equal(store.earlier(pack,'2026-10-08'),null);
+  assert.equal(store.earlier({...pack,stored:true},day),null);
+  assert.equal(create(deps).earlier(pack,day),null);
+  assert.equal(store.earlier({...pack,source:'nws'},day),null);
+  time+=24*hour;
+  assert.equal(store.earlier(pack,day),null);
+  save(18);
+  time+=hour;
+  const fresh=save(21);
+  assert.equal(store.earlier(fresh,day).high,18);
+  const reassigned={...fresh,weather:{...fresh.weather,timezone:'Pacific/Honolulu'}};
+  assert.equal(store.earlier(reassigned,day),null);
+  store.save(reassigned);
+  assert.equal(store.earlier(reassigned,day),null);
+  assert.equal(store.earlier(fresh,day),null);
+  store.forget(city);
+  assert.equal(store.earlier(fresh,day),null);
+});

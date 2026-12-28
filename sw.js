@@ -1,4 +1,4 @@
-const CACHE = 'duskline-shell-v146';
+const CACHE = 'duskline-shell-v147';
 const SHELL = [
   './index.html',
   './privacy.html',
@@ -94,7 +94,7 @@ function navigationResponse(response) {
     status: response.status, statusText: response.statusText, headers: response.headers
   });
 }
-const LOCALES = 'duskline-locales-v96';
+const LOCALES = 'duskline-locales-v97';
 const LOCALE_LIMIT = 8; // Four recently used languages, weather + legal packs.
 function isLocale(url) {
   // The cached weather registry already provides English.

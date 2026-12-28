@@ -41,6 +41,23 @@
         <div class="wx-day-fact"><span>${escapeHtml(t('weather.precip', 'Precipitation'))}</span><strong>${escapeHtml(fmtPrecip(totalPrecip))}</strong></div>
         <div class="wx-day-fact"><span>${escapeHtml(t('weather.chanceOfPrecipitation', 'Chance of precipitation'))}</span><strong>${pop != null && Number.isFinite(Number(pop)) ? Math.round(Number(pop)) + '%' : '—'}</strong></div>
       </div>`;
+      const earlier = options.earlier;
+      const previous = selectedDayIndex - 1;
+      const comparisons = [];
+      function compare(label, hi, lo) {
+        if (!Number.isFinite(hi) || !Number.isFinite(lo) || hi < lo) return;
+        comparisons.push(`<div><span>${escapeHtml(label)}</span>
+          <strong>${escapeHtml(t('weather.high', 'H'))} ${escapeHtml(fmtTemp(hi))}
+          · ${escapeHtml(t('weather.low', 'L'))} ${escapeHtml(fmtTemp(lo))}</strong></div>`);
+      }
+      if (earlier && (Math.abs(earlier.high - dailyHigh) >= 2 || Math.abs(earlier.low - dailyLow) >= 2)) {
+        compare(t('weather.earlierForecast') + ' · ' + earlier.label, earlier.high, earlier.low);
+      }
+      if (dayKey === currentDateKey && previous >= 0 &&
+          Date.parse(dayKey) - Date.parse(daily.time?.[previous]) === 86400000) {
+        compare(t('weather.yesterday'), daily.temperature_2m_max?.[previous], daily.temperature_2m_min?.[previous]);
+      }
+      if (comparisons.length) body += '<div class="wx-day-comparisons">' + comparisons.join('') + '</div>';
       if (selectedValues.length >= 2 || probabilities.length >= 2) {
         body += `<p class="weather-mod-label wx-day-chart-label">${escapeHtml(hourlyLabel)}</p>`;
       }
