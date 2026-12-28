@@ -9,12 +9,17 @@ const localeCache = workerSource.match(/const LOCALES = '([^']+)'/)[1];
 
 test.describe('redirecting host worker upgrade', () => {
   test.use({serviceWorkers:'allow'});
-  let server, origin, current, unavailable;
+  let server, origin, current, unavailable, englishWeatherRequests;
   test.beforeEach(async () => {
-    current = false; unavailable = false;
+    current = false; unavailable = false; englishWeatherRequests = 0;
     server = http.createServer((request, response) => {
-      if (unavailable) return request.socket.destroy();
       const pathname = new URL(request.url, 'http://localhost').pathname;
+      if (pathname === '/src/js/data/weather-packs/en.json') {
+        englishWeatherRequests++;
+        response.writeHead(404);
+        return response.end();
+      }
+      if (unavailable) return request.socket.destroy();
       response.setHeader('Cache-Control', 'no-store');
       if (/\/(index|terms|privacy|licenses)\.html$/.test(pathname)) {
         response.writeHead(308, {Location: pathname === '/index.html' ? '/' : pathname.replace('.html', '')});
@@ -22,7 +27,8 @@ test.describe('redirecting host worker upgrade', () => {
       }
       if (pathname === '/' || /\/(terms|privacy|licenses)$/.test(pathname)) {
         response.setHeader('Content-Type','text/html');
-        return response.end('<!doctype html><meta name="viewport" content="width=device-width, initial-scale=1"><link rel="stylesheet" href="/src/css/duskline.css"><link rel="stylesheet" href="/src/css/weather-product.css"><h1>duskline test shell</h1><div id="weatherToast"></div><script src="/src/js/sw-register.js"></script>');
+        const weather = pathname === '/' ? '<div id="weatherList"></div><script src="/src/js/data/weather-locale-registry.js" defer></script><script src="/src/js/data/weather-locale-loader.js" defer></script>' : '';
+        return response.end('<!doctype html><html data-lang="en"><meta name="viewport" content="width=device-width, initial-scale=1"><link rel="stylesheet" href="/src/css/duskline.css"><link rel="stylesheet" href="/src/css/weather-product.css"><h1>duskline test shell</h1><div id="weatherToast"></div>' + weather + '<script src="/src/js/sw-register.js"></script>');
       }
       if (pathname === '/sw.js') {
         response.setHeader('Content-Type','text/javascript');
@@ -102,6 +108,7 @@ test.describe('redirecting host worker upgrade', () => {
     await page.evaluate(async name => {
       const cache = await caches.open(name);
       await cache.put('/src/js/data/weather-packs/fr.json', new Response(JSON.stringify({'weather.region':'Old region'}), {headers:{'Content-Type':'application/json'}}));
+      await cache.put('/src/js/data/weather-packs/en.json', new Response('{}'));
     }, previous);
     current = true;
     await page.evaluate(async () => (await navigator.serviceWorker.getRegistration()).update());
@@ -115,8 +122,14 @@ test.describe('redirecting host worker upgrade', () => {
     const translated = await page.evaluate(async () => (await fetch('/src/js/data/weather-packs/fr.json')).json());
     expect(translated['weather.region']).toBe('Région');
     expect(translated['weather.moveEarlier']).toBe('Déplacer plus tôt');
-    unavailable = true;
+    await page.reload({waitUntil:'domcontentloaded'});
+    expect(await page.evaluate(async () => {
+      await window.loadWeatherLocale('en');
+      return window.I18N.en['weather.region'];
+    })).toBe('Region');
+    expect(await page.evaluate(async () => (await fetch('/src/js/data/legal/packs/en.json')).ok)).toBe(true);
     expect(await page.evaluate(async () => (await fetch('/src/js/data/weather-packs/fr.json')).json())).toEqual(translated);
+    expect(englishWeatherRequests).toBe(0);
     unavailable = false;
   });
 

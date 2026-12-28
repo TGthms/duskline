@@ -1,4 +1,4 @@
-const CACHE = 'duskline-shell-v145';
+const CACHE = 'duskline-shell-v146';
 const SHELL = [
   './index.html',
   './privacy.html',
@@ -47,7 +47,6 @@ const SHELL = [
   './src/js/sw-register.js',
   './src/js/data/weather-locale-registry.js',
   './src/js/data/weather-locale-loader.js',
-  './src/js/data/weather-packs/en.json',
   './src/js/data/legal/registry.js',
   './src/js/data/legal-i18n.js',
   './src/js/legal.js',
@@ -95,10 +94,12 @@ function navigationResponse(response) {
     status: response.status, statusText: response.statusText, headers: response.headers
   });
 }
-const LOCALES = 'duskline-locales-v95';
+const LOCALES = 'duskline-locales-v96';
 const LOCALE_LIMIT = 8; // Four recently used languages, weather + legal packs.
 function isLocale(url) {
-  return /\/src\/js\/data\/(?:weather-packs|legal\/packs)\/[a-zA-Z-]+\.json$/.test(url.pathname);
+  // The cached weather registry already provides English.
+  return !url.pathname.endsWith('/weather-packs/en.json') &&
+    /\/src\/js\/data\/(?:weather-packs|legal\/packs)\/[a-zA-Z-]+\.json$/.test(url.pathname);
 }
 // Refresh only previously used packs, before activation removes old caches.
 // A failed/partial deployment leaves the old worker and its offline packs usable.
@@ -147,8 +148,9 @@ self.addEventListener('message', (event) => {
   if (event.data && event.data.type === 'ACTIVATE_UPDATE') self.skipWaiting();
   if (event.data && event.data.type === 'CACHE_LOCALE' && /^[a-z]{2}(?:-[A-Za-z]{2})?$/.test(event.data.code)) {
     const folder = event.data.legal ? 'legal/packs/' : 'weather-packs/';
+    const url = new URL('./src/js/data/' + folder + event.data.code + '.json', self.location.href);
+    if (!isLocale(url)) return;
     event.waitUntil(caches.open(LOCALES).then(async cache => {
-      const url = new URL('./src/js/data/' + folder + event.data.code + '.json', self.location.href);
       if (await cache.match(url) || await (await caches.open(CACHE)).match(url)) return;
       const response = await fetch(url);
       if (response.ok) {

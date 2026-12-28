@@ -124,8 +124,17 @@ test('shell install budget excludes unused locale catalogs', () => {
   const source = fs.readFileSync(path.join(root,'sw.js'),'utf8');
   const shell = [...source.match(/const SHELL = \[([\s\S]*?)\];/)[1].matchAll(/'([^']+)'/g)].map(match=>match[1]);
   const packs = shell.filter(url=>/\/packs\/|weather-packs\//.test(url));
-  assert.deepEqual(packs,['./src/js/data/legal/packs/en.json','./src/js/data/weather-packs/en.json']);
+  assert.deepEqual(packs,['./src/js/data/legal/packs/en.json']);
   let bytes = 0;
   for (const asset of shell) bytes += fs.statSync(path.join(root,asset === './' ? 'index.html' : asset)).size;
   assert.ok(bytes < 1800000,'shell exceeded 1.8 MB raw install budget: '+bytes);
+});
+
+test('the embedded weather English catalog matches the generated pack', () => {
+  const read = file => fs.readFileSync(path.join(root, 'src/js/data', file), 'utf8');
+  const context = { window: {} };
+  vm.createContext(context);
+  vm.runInContext(read('weather-locale-registry.js'), context);
+  const embedded = JSON.parse(JSON.stringify(context.window.I18N.en));
+  assert.deepEqual(embedded, JSON.parse(read('weather-packs/en.json')));
 });
