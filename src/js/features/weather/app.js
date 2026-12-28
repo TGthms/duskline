@@ -3043,6 +3043,9 @@
     const insightText = detailWeatherInsight(pack);
     const nextHoursInsight = insightText
       ? `<p class="weather-detail-insight">${escapeHtml(insightText)}</p>` : '';
+    const priorSummary = sameOpenCity && detailHero.querySelector('#weatherDetailUpdated summary');
+    const wasExpanded = priorSummary && priorSummary.parentElement.open;
+    const restoreSummary = priorSummary && document.activeElement === priorSummary;
     detailHero.innerHTML = `
       <h2 id="weatherDetailTitle">${escapeHtml(displayCityName(c))}</h2>
       <div class="weather-detail-temp">${fmtTemp(cur.temperature_2m)}</div>
@@ -3075,7 +3078,21 @@
         }
         const locLab = locationLocatedLabel(c);
         if (locLab) parts.push(locLab);
-        detUp.textContent = parts.join(' · ');
+        if (cur.time && !pack.stored && pack.fetchedAt && Date.now() - pack.fetchedAt < REFRESH_MS) {
+          const disclosure = document.createElement('details');
+          const summary = document.createElement('summary');
+          summary.textContent = parts.shift();
+          disclosure.open = !!wasExpanded;
+          disclosure.append(summary, parts.join(' · '));
+          detUp.append(disclosure);
+          if (restoreSummary) restoreFocus(summary);
+        } else {
+          detUp.textContent = parts.join(' · ');
+          if (restoreSummary) {
+            detUp.tabIndex = -1;
+            restoreFocus(detUp, detailBack);
+          }
+        }
       }
     }
     syncDetailFav(c);
@@ -3283,6 +3300,7 @@
     const previewButton = detailMods.querySelector('.wx-preview-open');
     if (previewButton) {
       W.explore.bind({button:previewButton, previewAt, restoring:!!previousPreview, restorePreviewFocus, hero:detailHero, scroll:detailScroll,
+        restoreSkyFocus:previousPreview?.skyFocus,
         pack, currentSky, t, fmtTemp, condLabel, condIcon, escapeHtml, night:isNightForPack,
         renderCitySky, locale:localeTag(), openShare:openShareSheet, rememberHour:navigationApi?.preview});
       if (focused?.matches('.wx-preview-open')) previewButton.focus({preventScroll:true});
@@ -3676,7 +3694,10 @@
     // A selected forecast day opens a date-aware chart sheet, rather than a static row.
     if (kind === 'day') {
       body += datePickerHtml();
-      body += forecastSheetApi.render({daily,hourly,chartTz,selectedDayKey,selectedDayIndex,selectedDayCode,dayMode,sheetOptions,currentDateKey,unitsPickerHtml});
+      const earlier = snapshotApi.earlier(pack, selectedDayKey);
+      if (earlier) earlier.label = new Intl.DateTimeFormat(localeTag(), {timeZone:chartTz,
+        weekday:'short',hour:'numeric',minute:'2-digit'}).format(earlier.at);
+      body += forecastSheetApi.render({daily,hourly,chartTz,selectedDayKey,selectedDayIndex,selectedDayCode,dayMode,sheetOptions,currentDateKey,unitsPickerHtml,earlier});
     // Chart sheets: Apple pattern = title → large live value lives in chart readout → scrub chart → about
     } else if (kind === 'humidity') {
       body += chartsApi.buildTempChart(hourly, 'relative_humidity_2m', (v) => Math.round(v) + '%', chartTz);
@@ -5660,8 +5681,10 @@
       e.preventDefault();
       return;
     }
-    if (isDetailVisible() && detailHero.querySelector('.wx-preview-close')) {
-      detailHero.querySelector('.wx-preview-close').click();
+    const previewExit = detailHero.querySelector('.wx-preview[data-sky-focus] .wx-preview-collapse')
+      || detailHero.querySelector('.wx-preview-close');
+    if (isDetailVisible() && previewExit) {
+      previewExit.click();
       e.preventDefault();
       return;
     }

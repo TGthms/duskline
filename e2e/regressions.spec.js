@@ -1648,7 +1648,7 @@ for (const motion of ['reduced','off']) test(`daytime forecast keeps a muted sur
   await page.goto('/?city=tokyo');
   await expect(page.locator('#weatherDetail')).toHaveClass(/wx-mods-light/);
   await expect(page.locator('html')).toHaveAttribute('data-motion-effective',motion);
-  const surface='rgba(190, 205, 222, 0.94)';
+  const surface='rgba(193, 218, 240, 0.88)';
   const aqi=page.locator('[data-sheet="aqi"]');
   const daily=page.locator('.weather-mod-daily');
   await expect(aqi).toHaveCSS('background-color',surface);

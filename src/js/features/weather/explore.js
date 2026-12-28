@@ -167,10 +167,19 @@
       button.setAttribute('aria-expanded','true');
       const panel = document.createElement('section');
       panel.className = 'wx-preview';
-      panel.innerHTML = `<div class="weather-detail-temp"></div><div class="weather-detail-cond"></div>
+      const expandLabel = esc(t('weather.expandSky', 'Expand sky'));
+      const collapseLabel = esc(t('weather.collapseSky', 'Collapse sky'));
+      panel.innerHTML = `<button type="button" class="wx-preview-collapse" data-preview-control="collapse">
+          <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9h5V4m11 5h-5V4M4 15h5v5m11-5h-5v5"/></svg>
+          <span>${collapseLabel}</span></button>
+        <div class="wx-preview-reading"><div class="weather-detail-temp"></div><div class="weather-detail-cond"></div></div>
         <div class="wx-preview-panel">
           <div class="wx-preview-tools"><strong>${esc(t('weather.skyPreview'))}</strong>
-          <button type="button" class="wx-preview-close" data-preview-control="close">${esc(t('weather.close','Close'))}</button></div>
+          <div class="wx-preview-actions">
+          <button type="button" class="wx-preview-expand" data-preview-control="expand" aria-label="${expandLabel}" title="${expandLabel}">
+            <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M9 4H4v5m11-5h5v5M4 15v5h5m11-5v5h-5"/></svg>
+          </button>
+          <button type="button" class="wx-preview-close" data-preview-control="close">${esc(t('weather.close','Close'))}</button></div></div>
           <output aria-live="off"></output>
           <div class="wx-preview-timeline">
             <div class="wx-preview-track" aria-hidden="true"></div>
@@ -191,11 +200,32 @@
       const events = panel.querySelector('.wx-preview-events');
       const save = panel.querySelector('[data-postcard]');
       const play = panel.querySelector('.wx-preview-play');
+      const expand = panel.querySelector('.wx-preview-expand');
+      const collapse = panel.querySelector('.wx-preview-collapse');
+      const output = panel.querySelector('output');
+      const controls = panel.querySelector('.wx-preview-panel');
+      const readingGroup = panel.querySelector('.wx-preview-reading');
       const root = document.documentElement;
       const abort = new AbortController();
       const {signal} = abort;
       let playbackTimer;
       let selectedIndex;
+      function enterSkyFocus(state) {
+        cancelAnimationFrame(scrollFrame);
+        panel.skyFocus = state;
+        panel.setAttribute('data-sky-focus', '');
+        readingGroup.prepend(output);
+        scroll.scrollTop = 0;
+      }
+      function leaveSkyFocus() {
+        const {top, left} = panel.skyFocus;
+        panel.skyFocus = undefined;
+        panel.removeAttribute('data-sky-focus');
+        controls.querySelector('.wx-preview-timeline').before(output);
+        scroll.scrollTop = top;
+        strip.scrollLeft = left;
+        expand.focus({preventScroll:true});
+      }
       function select(index) {
         selectedIndex = index;
         const {reading, at, label, item:chosen} = frames[index];
@@ -211,7 +241,7 @@
         // Move only the horizontal strip. Scrolling the page would hide the sky and slider.
         cancelAnimationFrame(scrollFrame);
         scrollFrame = requestAnimationFrame(() => {
-          if (!panel.isConnected || !chosen) return;
+          if (!panel.isConnected || panel.skyFocus || !chosen) return;
           const bounds = strip.getBoundingClientRect();
           const cell = chosen.getBoundingClientRect();
           if (cell.left < bounds.left || cell.right > bounds.right) {
@@ -221,7 +251,7 @@
         const temperature = fmtTemp(reading.temperature_2m);
         const condition = condLabel(reading.weather_code);
         slider.setAttribute('aria-valuetext', [label, condition, temperature].join(', '));
-        panel.querySelector('output').textContent = index ? label : formatter.format(at);
+        output.textContent = index ? label : formatter.format(at);
         panel.querySelector('.weather-detail-temp').textContent = temperature;
         panel.querySelector('.weather-detail-cond').innerHTML = condIcon(reading.weather_code, options.night) + ' ' + esc(condition);
         panel.querySelector('[data-current]').disabled = index === 0;
@@ -325,7 +355,13 @@
       }, {signal});
       panel.querySelector('[data-current]').addEventListener('click', () => { choose(0); slider.focus(); });
       panel.querySelector('.wx-preview-close').addEventListener('click', close);
+      expand.addEventListener('click', () => {
+        enterSkyFocus({top:scroll.scrollTop, left:strip.scrollLeft});
+        collapse.focus({preventScroll:true});
+      });
+      collapse.addEventListener('click', leaveSkyFocus);
       save.addEventListener('click', () => { pause(); deps.openShare(); });
+      if (deps.restoreSkyFocus) enterSkyFocus(deps.restoreSkyFocus);
       const selected = frames.findIndex(item => String(item.at) === restoreAt);
       select(Math.max(0, selected));
       updatePlaybackButton();
