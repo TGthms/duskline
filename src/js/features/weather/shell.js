@@ -16,6 +16,8 @@
     function placeLabel() {
       const button=document.getElementById('weatherManagePlaces');
       if(button) button.textContent=media.matches?t('weather.savedPlaces','Saved places'):t('weather.rearrange','Rearrange saved places');
+      const search=document.getElementById('weatherSearch');
+      search.placeholder=media.matches?t('weather.search','Search city'):t('weather.searchPlaceholder','Search any city worldwide…');
     }
     function layout() {
       if (media.matches) document.body.dataset.mobileShell='true';

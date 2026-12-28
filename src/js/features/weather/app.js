@@ -540,6 +540,7 @@
     forecastSheetApi = W.factories.forecastSheet({charts:chartsApi,t,escapeHtml,condIcon,condLabel,fmtTemp,fmtPrecip,formatClock,dailyFieldAt,useF});
     // data first — alert hooks resolve lazily at call time
     dataApi = W.factories.data({
+      isPrimary: city => weatherMode === 'my-sky' && sameCity(city, getGreetingSourceCity()),
       cache: cache, cityKey: cityKey, sameCity: sameCity, MAJOR: MAJOR,
       FORECAST: FORECAST, GEOCODE: GEOCODE, AIR: AIR,
       FORECAST_Q: FORECAST_Q,
@@ -1589,6 +1590,15 @@
       element.dataset.weatherPalette = palette.name;
       element.style.setProperty('--wx-card-origin', (hour < 12 ? 35 : 65) + '%');
     },
+    windowTime: function (pack, span) {
+      const clock = new Intl.DateTimeFormat(localeTag(), {weekday:'short', hour:'numeric',
+        minute:'2-digit', timeZone:cityTimeZone(pack,pack.city)});
+      if (chartsApi.localDateKey(span.start,cityTimeZone(pack,pack.city)) !==
+          chartsApi.localDateKey(span.end,cityTimeZone(pack,pack.city))) {
+        return clock.format(span.start) + ' – ' + clock.format(span.end);
+      }
+      return clock.formatRange(span.start, span.end);
+    },
     plan: function (pack) {
       const zone=cityTimeZone(pack,pack.city),rain=W.planning.rainWindow(pack.weather.hourly || {},time=>stampToMs(time,zone),Date.now(),pack.source !== 'nws');
       if(!rain) return '';
@@ -1712,6 +1722,18 @@
     const li = document.createElement('li');
     const fav = favoriteKeys ? favoriteKeys.has(cityKey(c)) : isFavorite(c);
 
+    const sunset = weatherMode === 'horizon' && productApi?.sunsetFor(c);
+    const sunsetLabel = sunset ? t('weather.sunset','Sunset') + ' · ' +
+      new Intl.DateTimeFormat(localeTag(), {timeZone:c.tz || cityTimeZone(pack,c),
+        weekday:'short', hour:'numeric', minute:'2-digit'}).format(sunset) : '';
+    function showSunset(row) {
+      if (!sunsetLabel) return;
+      const line = document.createElement('div');
+      line.className = 'weather-row-insight';
+      line.textContent = sunsetLabel;
+      row.querySelector('.weather-row-main').append(line);
+      row.setAttribute('aria-label',row.getAttribute('aria-label') + ', ' + sunsetLabel);
+    }
     if (pack.pending && !pack.weather) {
       const row = document.createElement('div');
       row.className = 'weather-row weather-row--loading';
@@ -1720,6 +1742,7 @@
       row.setAttribute('aria-label', (displayCityName(c) || c.name || '') + '. ' + t('weather.loadingForecast', 'Loading forecast…'));
       row.setAttribute('aria-busy', 'true');
       row.innerHTML = `<div class="weather-row-main"><div class="weather-row-city"><span class="weather-row-city-name">${escapeHtml(displayCityName(c) || c.name || '?')}</span></div><div class="weather-row-meta">${escapeHtml(displayAdmin1(c) || c.admin1 || '')}</div><div class="weather-row-updated">${escapeHtml(t('weather.loadingForecast', 'Loading forecast…'))}</div></div><div class="weather-row-temps"><div class="weather-row-temp weather-row-temp--loading"><span class="loader" aria-hidden="true"></span><span class="visually-hidden">${escapeHtml(t('weather.loadingForecast', 'Loading forecast…'))}</span></div></div>`;
+      showSunset(row);
       const openPending = async () => {
         if (isDetailVisible() && openCity && openCity.city && sameCity(openCity.city, c)) return;
         openDetailLoading(c);
@@ -1758,6 +1781,7 @@
       const failLines = [failMsg, locStamp].filter(Boolean).join(' · ');
       row.innerHTML = `<div class="weather-row-main"><div class="weather-row-city"><span class="weather-row-city-name">${escapeHtml(displayCityName(c) || c.name || '?')}</span></div><div class="weather-row-meta">${escapeHtml(displayAdmin1(c) || c.admin1 || '')}</div><div class="weather-row-updated weather-row-updated--fail">${escapeHtml(failLines)}</div></div><div class="weather-row-temps"><div class="weather-row-temp">—</div></div>`;
       row.setAttribute('aria-label', (displayCityName(c) || c.name || '') + '. ' + failLines);
+      showSunset(row);
       const retry = async () => {
         try {
           const fresh = await dataApi.loadCity(c);
@@ -1814,6 +1838,8 @@
     row.style.setProperty('--wx-sky-1', card.top);
     row.style.setProperty('--wx-sky-2', card.bottom);
     row.style.setProperty('--wx-card-origin', (seed % 100) + '%');
+    row.style.setProperty('--wx-card-crop', (12 + seed * 31 % 66) + '%');
+    if (code === 2 && (cur.cloud_cover >= 65 || seed % 3 === 1)) row.setAttribute('data-broken','');
 
     const rowAlerts = alertsApi.currentAlerts(pack.alerts);
     const alert = rowAlerts[0] || null;
@@ -1824,7 +1850,11 @@
     const alertRowLabel = rowAlerts.length > 1
       ? t('weather.alertsCount', '{count} alerts').replace('{count}', String(rowAlerts.length))
       : (alert ? String(alert.event || t('weather.alert', 'Alert')) : '');
-    const rowInsight = rowWeatherInsight(pack);
+    const rowInsight = sunsetLabel || rowWeatherInsight(pack);
+    if (sunset) {
+      row.dataset.sunset = String(sunset);
+      if (Math.abs(sunset - Date.now()) < 3600000 && code != null && code <= 2) row.classList.add('wx-golden');
+    }
     // Keep the weather condition visible and give warnings their own count badge.
     const statusLine = `<div class="weather-row-status">
         <div class="weather-row-cond">${condIcon(code, night)}<span>${escapeHtml(condLabel(code))}</span></div>
@@ -1854,7 +1884,7 @@
     const tempLab = fmtTemp(cur.temperature_2m);
     row.setAttribute('aria-label', [cityLab, tempLab, condLabel(code), alertRowLabel,
       t('weather.high', 'H') + ' ' + fmtTemp(hi),
-      t('weather.low', 'L') + ' ' + fmtTemp(lo), rowInsight || stampLine].filter(Boolean).join(', '));
+      t('weather.low', 'L') + ' ' + fmtTemp(lo), rowInsight, stampLine].filter(Boolean).join(', '));
 
     const open = () => {
       restoreFocus(row);
@@ -3189,7 +3219,7 @@
         <div>${escapeHtml(live ? nowLabel : lab)}</div>
         <div class="ic">${condIcon(code, isNightForPack(pack, live ? undefined : times[i]))}</div>
         <div class="t">${fmtTemp(temperature)}</div>
-        ${pop != null ? `<div class="p">${Math.round(pop)}%</div>` : ''}
+        <div class="p">${pop == null ? '—' : pop === 0 ? '' : Math.round(pop) + '%'}</div>
       </button>`;
     }
     hourlyHtml += '</div>';

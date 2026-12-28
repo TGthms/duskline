@@ -15,9 +15,9 @@ test.describe('installed window gestures',()=>{
   await page.locator('#weatherUnitsBtn').click();
   await expect(page.locator('#weatherSheetBody')).toHaveCSS('touch-action',installed?'pan-x pan-y':'auto');
  });
- test('native installed page pinches leave scrolling and map zoom usable',async({browser,browserName})=>{
+ test('native installed page pinches leave scrolling and map zoom usable',async({browser,browserName,baseURL})=>{
   test.skip(browserName!=='chromium','Native multi-touch injection uses the Chromium input protocol.');
-  const context=await browser.newContext({isMobile:true,hasTouch:true,viewport:{width:390,height:844},serviceWorkers:'block'});
+  const context=await browser.newContext({baseURL,isMobile:true,hasTouch:true,viewport:{width:390,height:844},serviceWorkers:'block'});
   try {
   async function pinch(page,input,x,y) {
     await page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))));
@@ -29,7 +29,7 @@ test.describe('installed window gestures',()=>{
     }
     await input.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});
   }
-  const browserPage=await context.newPage();await visualWeather(browserPage);await browserPage.goto('http://127.0.0.1:4173/');
+  const browserPage=await context.newPage();await visualWeather(browserPage);await browserPage.goto('/');
   await expect(browserPage.locator('#weatherList .weather-row-hl').first()).toContainText('H:');
   const browserInput=await context.newCDPSession(browserPage);
   await pinch(browserPage,browserInput,190,280);
@@ -40,7 +40,7 @@ test.describe('installed window gestures',()=>{
    const source=require('node:fs').readFileSync('src/js/features/weather/map.js','utf8').replace('map = new library.Map(','map = window.__gestureMap = new library.Map(');
    return route.fulfill({contentType:'text/javascript',body:source});
   });
-  await page.goto('http://127.0.0.1:4173/');const input=await context.newCDPSession(page);
+  await page.goto('/');const input=await context.newCDPSession(page);
   await expect(page.locator('#weatherList .weather-row-hl').first()).toContainText('H:');
   await pinch(page,input,190,280);expect(await page.evaluate(()=>visualViewport.scale)).toBe(1);
   await page.locator('#weatherUnitsBtn').click();await pinch(page,input,190,440);expect(await page.evaluate(()=>visualViewport.scale)).toBe(1);

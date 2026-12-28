@@ -194,3 +194,101 @@ body.duskline.weather-sky-light .weather-product-controls select { background-co
   .weather-detail-hero .weather-detail-insight { grid-area:2 / 2; font-size:13px; }
   .weather-detail-hero .weather-detail-updated { grid-area:3 / 2; }
 }
+
+/* Carry the current city's sky into the forecast, with a quieter surface under the data. */
+body.duskline[data-weather-view="my-sky"] .weather-home[data-weather-palette$="-night"],
+body.duskline[data-weather-view="my-sky"] .weather-home[data-weather-palette$="-day"] {
+  --home-sky-top: color-mix(in srgb, var(--wx-sky-1) 82%, #6585a7);
+  --home-sky-mid: var(--wx-sky-2);
+  --home-sky-base: color-mix(in srgb, var(--wx-sky-2) 58%, #0e1d2f);
+  --home-divider: rgba(224,240,255,.25);
+  --home-sky-angle: 180deg;
+  background: linear-gradient(var(--home-sky-angle), var(--home-sky-top), var(--home-sky-mid) 54%, var(--home-sky-base));
+  border-color: var(--home-divider);
+  box-shadow: none;
+}
+
+body.duskline[data-weather-view="my-sky"] .weather-home[data-weather-palette$="-day"] {
+  --home-sky-top: color-mix(in srgb, var(--wx-sky-1) 39%, #bde6fa);
+  --home-sky-mid: color-mix(in srgb, var(--wx-sky-2) 14%, #e3f2fb);
+  --home-sky-base: color-mix(in srgb, var(--wx-sky-2) 6%, #f0f6fb);
+  --home-divider: rgba(20,53,82,.22);
+  --wx-mod-ink: #143552;
+  --wx-mod-shadow: none;
+  --home-secondary: #29465f;
+  color: var(--wx-mod-ink);
+}
+
+body.duskline[data-weather-view="my-sky"] .weather-home[data-weather-palette="clear-day"] {
+  background:
+    radial-gradient(ellipse 54% 260px at var(--wx-card-origin) 0, rgba(255,249,228,.58), transparent),
+    linear-gradient(var(--home-sky-angle), var(--home-sky-top), var(--home-sky-mid) 54%, var(--home-sky-base));
+}
+
+body.duskline[data-weather-view="my-sky"] .weather-home:is([data-weather-palette$="-day"], [data-weather-palette$="-night"])::before {
+  height: min(100%, 430px);
+  mask-image: linear-gradient(#000, transparent 86%);
+  opacity: .42;
+}
+
+body.duskline[data-weather-view="my-sky"] .weather-home[data-weather-palette$="-day"]::before {
+  opacity: .4;
+}
+
+body.duskline[data-weather-view="my-sky"] .weather-home :is(.weather-home-insight, .weather-home-outlook, .weather-home-hours, .weather-home-daily, .weather-home-meta) {
+  border-color: var(--home-divider, rgba(224,240,255,.25));
+}
+
+body.duskline[data-weather-view="my-sky"] .weather-home[data-weather-palette$="-day"] :is([data-home-preview], [data-home-open]) {
+  background: rgba(255,255,255,.36);
+  border-color: var(--home-divider);
+  color: inherit;
+}
+
+body.duskline[data-weather-view="my-sky"] .weather-home[data-weather-palette$="-day"] :is([data-home-preview], [data-home-open]):hover {
+  background: rgba(255,255,255,.72);
+}
+
+body.duskline[data-weather-view="my-sky"] .weather-home[data-weather-palette$="-day"] :is([data-home-preview], [data-home-open], .weather-hourly, .weather-daily-row, .weather-greeting-place):focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: 2px;
+}
+
+body.duskline[data-weather-view="my-sky"] .weather-home[data-weather-palette$="-day"] :is(.weather-hourly-item .p, .weather-daily-lo, .weather-daily-pop) {
+  --wx-mod-ink: var(--home-secondary);
+}
+
+body.duskline[data-weather-view="my-sky"] .weather-home[data-weather-palette$="-day"] .weather-home-city-heading .weather-greeting-place {
+  text-decoration-color: currentColor;
+}
+
+@media (max-width: 640px) and (min-height: 500px) {
+  body.duskline[data-weather-view="my-sky"] .weather-home:is([data-weather-palette$="-day"], [data-weather-palette$="-night"]) {
+    width: calc(100% + 20px);
+    margin-inline: -10px;
+    padding-inline: clamp(26px, 8vw, 30px);
+  }
+}
+
+@media (min-width: 1024px) {
+  body.duskline[data-weather-view="my-sky"] .weather-home:is([data-weather-palette$="-day"], [data-weather-palette$="-night"])::before {
+    mask-image: linear-gradient(90deg, #000, transparent 70%), linear-gradient(#000, transparent 86%);
+    mask-composite: intersect;
+  }
+}
+
+@media (min-width: 1280px) {
+  body.duskline[data-weather-view="my-sky"] .weather-home[data-weather-palette] {
+    --home-sky-angle: 128deg;
+  }
+  [dir="rtl"] body.duskline[data-weather-view="my-sky"] .weather-home[data-weather-palette] {
+    --home-sky-angle: 232deg;
+  }
+}
+
+/* CJK fallback fonts can extend past the Latin display face's line box. */
+html:is(:lang(ja), :lang(zh), :lang(ko)) body.duskline[data-weather-view] .weather-greeting-title {
+  line-height:1.5;
+  padding-block:.12em;
+  letter-spacing:normal;
+}

@@ -1263,6 +1263,8 @@ test('hourly date switcher preserves temperature mode and changes the chart date
 test('Horizon filters places without adding comparison controls or replacing the selected view', async ({page}) => {
   await stubWeather(page,null);
   await page.goto('/');
+  const filters = page.locator('#weatherFilters');
+  if (await filters.isVisible()) await filters.click();
   await page.locator('#weatherRegion').selectOption('Europe');
   await expect(page.locator('#weatherList')).toContainText('London');
   await expect(page.locator('#weatherList')).not.toContainText('Tokyo');

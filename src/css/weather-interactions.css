@@ -265,3 +265,81 @@ html[data-motion-effective="off"] .wx-insight-reveal,html[data-motion-effective=
   cursor:pointer;
 }
 .wx-share-precision input { width:20px; height:20px; flex:none; }
+
+/* Keep the forecast and search within reach on the first visit. */
+body.duskline .weather-install-action:not([hidden]) {
+  display:flex;
+  margin:20px auto 0;
+}
+.weather-discovery-heading {
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  gap:8px;
+}
+#weatherFilters {
+  position:relative;
+  color:inherit;
+  background:transparent;
+  border:0;
+  min-height:44px;
+  padding:6px 3px;
+  padding-inline-end:20px;
+  cursor:pointer;
+  font:600 13px/1.3 var(--ff-body);
+  text-align:end;
+  overflow-wrap:anywhere;
+}
+#weatherFilters::after {
+  content:"";
+  display:inline-block;
+  width:6px;
+  height:6px;
+  border:solid currentColor;
+  border-width:0 1.5px 1.5px 0;
+  transform:translateY(-2px) rotate(45deg);
+  position:absolute;
+  inset-inline-end:5px;
+  top:calc(50% - 3px);
+}
+#weatherFilters[aria-expanded="true"]::after { transform:translateY(1px) rotate(225deg); }
+#weatherFilters:focus-visible { outline:2px solid currentColor; outline-offset:2px; border-radius:8px; }
+#weatherDiscovery[hidden], #weatherFilters[hidden] { display:none !important; }
+body.duskline[data-mobile-shell] .weather-discovery-heading .weather-section-label { margin:0; }
+body.duskline[data-mobile-shell] #weatherStart { margin-bottom:0; }
+body.duskline[data-mobile-shell] .weather-discovery-heading { margin-block:4px; }
+body.duskline[data-mobile-shell][data-weather-view="horizon"] .weather-greeting-title {
+  font-size:clamp(17px,4.6vw,19px);
+  line-height:1.25;
+  text-wrap:pretty;
+}
+@media (min-width:960px) {
+  body.duskline .weather-toolbar {
+    flex-direction:row !important;
+    align-items:center !important;
+    flex-wrap:wrap !important;
+    gap:12px !important;
+  }
+  body.duskline .weather-toolbar .weather-search-wrap { flex:1 1 320px !important; width:auto !important; }
+  body.duskline .weather-toolbar-actions { flex:0 1 auto; width:auto; }
+  body.duskline .weather-greeting-wrap { flex-direction:row; align-items:baseline; gap:16px; }
+  body.duskline .weather-greeting-title { flex:1; min-width:0; font-size:clamp(22px,2vw,28px); }
+  body.duskline .weather-start { padding:15px 20px; margin-bottom:16px; }
+  body.duskline .weather-start-copy h3 { font-size:18px; }
+  #weatherMajorsBlock:not([hidden]) {
+    display:grid;
+    grid-template-columns:auto minmax(0,1fr);
+    align-items:center;
+    column-gap:20px;
+  }
+  #weatherMajorsBlock .weather-section-label { margin:0; }
+  #weatherDiscovery { justify-content:flex-end; margin-block:8px; }
+  #weatherDiscovery label { display:flex; align-items:center; flex:0 1 auto; font-size:13px; gap:10px; }
+  #weatherDiscovery select { width:auto; max-width:240px; font-size:14px; }
+  #weatherList, #weatherMore, #weatherCollapse { grid-column:1 / -1; }
+  #weatherMore, #weatherCollapse { justify-self:center; }
+}
+/* A global minimum duration would transition inherited visibility, preventing
+   synchronous focus restoration after closing a city with Motion Off. */
+html[data-motion-effective="off"] .weather-page,
+html[data-motion-effective="off"] .weather-page * { transition:none !important; }

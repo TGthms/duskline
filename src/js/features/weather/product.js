@@ -39,11 +39,49 @@
     const controls = document.getElementById('weatherDiscovery');
     const region = document.getElementById('weatherRegion');
     const sort = document.getElementById('weatherSort');
+    const filters = document.getElementById('weatherFilters');
+    let expanded = false;
+    function syncFilters() {
+      const compact = compactScreen.matches;
+      const moveFocus = !compact && document.activeElement === filters;
+      filters.hidden = !compact;
+      filters.setAttribute('aria-expanded', String(expanded));
+      controls.hidden = deps.mode() === 'my-sky' || (compact && !expanded);
+      if (moveFocus) region.focus({preventScroll:true});
+      const [area, order] = filters.querySelectorAll('span');
+      const regionLabel = region.value ? region.selectedOptions[0].textContent : t('weather.region','Region');
+      const orderLabel = sort.value === 'featured' ? t('weather.sort','Sort') : sort.selectedOptions[0].textContent;
+      if (area.textContent !== regionLabel) area.textContent = regionLabel;
+      if (order.textContent !== orderLabel) order.textContent = orderLabel;
+    }
+    filters.addEventListener('click', () => {
+      expanded = !expanded;
+      syncFilters();
+    });
+    compactScreen.addEventListener('change', () => {
+      if (controls.contains(document.activeElement)) expanded = true;
+      syncFilters();
+    });
+    controls.addEventListener('change', syncFilters);
+    document.addEventListener('duskline:prefs', () => {
+      for (const option of region.options) {
+        if (option.value) option.textContent = t('region.' + option.value, option.value);
+      }
+      syncFilters();
+    });
     const enriching = new Set();
+    const sunsets = new Map();
     let paintedMarkup = '';
     function selectedCity() { return deps.getPrimary(); }
     function filter(cities) {
       let out = cities.filter(city => !region || !region.value || city.region === region.value);
+      sunsets.clear();
+      if (sort.value === 'sunset' && deps.mode() === 'horizon') {
+        return W.atmosphere.sunsetSequence(out, Date.now()).map(({city, at}) => {
+          if (Number.isFinite(at)) sunsets.set(cityKey(city), at);
+          return city;
+        });
+      }
       if (sort?.value === 'skies') {
         const now = Date.now();
         const scores = new Map(out.map(city => {
@@ -70,10 +108,47 @@
     }
     if (sort) sort.addEventListener('change', deps.repaint);
     const collapse = document.getElementById('weatherCollapse');
-    if (collapse) collapse.addEventListener('click', deps.collapseHorizon);
+    if (collapse) collapse.addEventListener('click', () => {
+      // A selected region may have no cities in the six-place preview.
+      region.value = '';
+      sort.value = 'featured';
+      deps.collapseHorizon();
+      document.getElementById('weatherMore').focus();
+    });
+    let lastPlan;
+    const airChecks = new WeakMap();
+    function planningTimes(pack, now) {
+      if (global.navigator.onLine === false || pack.stored || pack.error ||
+          !pack.alertsFetchedAt || pack._alertsLoading || pack.alertsError || pack.alertsPartial ||
+          !pack.weather.hourly?.time) return '';
+      const pending = pack._airReady;
+      if (pending && !airChecks.has(pending)) {
+        airChecks.set(pending, false);
+        pending.then(() => {
+          airChecks.set(pending, true);
+          if (!home.hidden && cache.get(cityKey(pack.city)) === pack) render();
+        }, () => {});
+      }
+      if (pending && !airChecks.get(pending)) return '';
+      // Saved-place and alert responses also repaint the dashboard. Reuse the
+      // primary city's time conversions until the input or minute changes.
+      const minute = Math.floor(now / 60000);
+      const inputs = [pack, pack.weather.hourly, pack.fetchedAt, pack.air, pack.alerts, minute];
+      if (!lastPlan || inputs.some((value,i) => value !== lastPlan.inputs[i])) {
+        const spans = W.planning.windows(pack, time => deps.stamp(time, pack), now);
+        lastPlan = {inputs, spans};
+      }
+      const {outside, stars} = lastPlan.spans;
+      const line = (span, key, icon) => {
+        if (!span || span.end <= now) return '';
+        return `<div class="weather-window">${deps.icon(0,icon === 'moon')}<span>${esc(t('weather.' + key))}</span>
+          <strong>${esc(deps.windowTime(pack, span))}</strong></div>`;
+      };
+      return line(outside, 'outsideWindow', 'sun') + line(stars, 'starsWindow', 'moon');
+    }
     function render() {
       const personal = deps.mode() === 'my-sky';
-      if (controls) controls.hidden = personal;
+      syncFilters();
       if (collapse) collapse.hidden = !deps.expanded();
       if (!home) return;
       const city = selectedCity();
@@ -86,6 +161,7 @@
       const previousScroll = samePlace && previousStrip ? previousStrip.scrollLeft : 0;
       const restoreStripFocus = samePlace && previousStrip === document.activeElement;
       const restorePreviewFocus = samePlace && home.contains(active) && active.matches('[data-home-preview]');
+      const restoreOpenFocus = samePlace && home.contains(active) && active.matches('[data-home-open]');
       const previousHourFocus = samePlace && home.contains(document.activeElement) && document.activeElement.dataset.hourAt;
       const previousDayFocus = samePlace && home.contains(document.activeElement) && document.activeElement.dataset.dayDate;
       home.dataset.cityKey = cityKey(city);
@@ -126,10 +202,11 @@
         const label = [clock, condLabel(code), fmtTemp(temperature), chance].join(', ');
         hours += `<button type="button" class="weather-hourly-item" data-home-hour="${i}" data-hour-at="${stamp}" aria-label="${esc(label)}">
           <div>${esc(short)}</div><div class="ic">${deps.icon(code, deps.night(pack, live ? undefined : times[i]))}</div>
-          <div class="t">${esc(fmtTemp(temperature))}</div><div class="p">${chance}</div></button>`;
+          <div class="t">${esc(fmtTemp(temperature))}</div><div class="p">${probability === 0 ? '' : chance}</div></button>`;
       }
       const plan=deps.plan ? deps.plan(pack) : '';
       const insight = plan ? '' : deps.insight(pack);
+      const windows = planningTimes(pack, now);
       const daily = deps.dailyPreview ? deps.dailyPreview(pack) : '';
       const previewCount=(daily.match(/data-day-date=/g) || []).length;
       const waitingHours=pack.needsEnrich && !pack.stored && !pack.enrichmentError;
@@ -147,7 +224,7 @@
           </div>
         </div>
         ${deps.alertsMarkup(pack)}
-        ${plan ? `<div class="weather-home-insight weather-home-plan">${plan}</div>` : insight ? `<p class="weather-home-insight">${esc(insight)}</p>` : ''}
+        ${plan || insight || windows ? `<div class="weather-home-insight">${plan ? `<div class="weather-home-plan">${plan}</div>` : esc(insight)}${windows}</div>` : ''}
         <div class="weather-home-enrollment"></div>
         <div class="weather-home-outlook"><div class="weather-home-hours">
           <div class="weather-home-hours-heading"><span class="weather-home-caption">${hourlyLabel}</span>${skyPreview}</div>
@@ -172,6 +249,7 @@
       previewButton?.addEventListener('click', () => deps.openSkyPreview(selectedCity(), previewButton));
       strip.scrollLeft = previousScroll;
       if (restoreStripFocus) strip.focus({preventScroll:true});
+      else if (restoreOpenFocus) forecastButton.focus({preventScroll:true});
       else if (restorePreviewFocus) (previewButton || forecastButton).focus({preventScroll:true});
       else if(previousHourFocus) home.querySelector('[data-hour-at="'+previousHourFocus+'"]')?.focus({preventScroll:true});
       else if (previousDayFocus) {
@@ -187,6 +265,6 @@
         deps.enrich(city).then(render).catch(function () { pack.enrichmentError = true; render(); }).finally(() => enriching.delete(cityKey(city)));
       }
     }
-    return {render: render, filter: filter};
+    return {render, filter, sunsetFor:city => sunsets.get(cityKey(city))};
   };
 })(window);

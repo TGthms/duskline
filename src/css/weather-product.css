@@ -602,3 +602,32 @@ html[data-motion-effective="off"] .wx-preview-open { transition:none !important;
   .wx-preview { display: grid; grid-template-columns: minmax(120px,1fr) minmax(0,2fr); align-items: center; }
   .wx-preview-panel { grid-column: 2; grid-row: 1 / span 2; margin-top: 0; }
 }
+
+.weather-window {
+  display:flex;
+  align-items:center;
+  flex-wrap:wrap;
+  gap:2px 6px;
+  margin-top:10px;
+  color:var(--wx-mod-ink);
+  font-size:13px;
+  line-height:1.5;
+}
+.weather-window svg { width:17px; height:17px; }
+.weather-window strong { font-weight:600; font-variant-numeric:tabular-nums; }
+.weather-hourly-item .p:empty { min-height:1.2em; }
+.weather-list .weather-row[data-weather-palette]:not([data-weather-palette="clear-night"])::before {
+  background-position:var(--wx-card-origin) var(--wx-card-crop);
+}
+.weather-list .weather-row[data-broken] { --card-texture:url("../../assets/sky-broken.webp"); }
+#weatherList .weather-row.wx-golden {
+  background:radial-gradient(ellipse at var(--wx-card-origin) 110%, #f2a064, transparent 68%),
+    linear-gradient(167deg,#3a548c,#a26286 60%,#e68873);
+}
+#weatherList .weather-row.wx-golden::after { background:linear-gradient(110deg,#14213c99,#2b183774); }
+#weatherList .weather-row.wx-golden[data-weather-palette="clear-day"] {
+  color:#213451;
+  background:radial-gradient(ellipse at var(--wx-card-origin) 110%, #ffcf85, transparent 72%),
+    linear-gradient(167deg,#a6bfe1,#e8b2ba 60%,#faad81);
+}
+#weatherList .weather-row.wx-golden[data-weather-palette="clear-day"]::after { background:none; }

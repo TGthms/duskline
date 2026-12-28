@@ -351,7 +351,6 @@
     <div class="weather-status-row">
       <span id="weatherConnection" class="weather-connection" role="status" hidden></span>
       <p class="weather-updated" id="weatherUpdated" aria-live="polite"></p>
-      <button type="button" class="weather-btn weather-install-action" id="weatherInstall" hidden data-i18n="weather.install">Install duskline</button>
       <button type="button" class="weather-manage-places" id="weatherManagePlaces" hidden data-i18n="weather.rearrange">Rearrange saved places</button>
 
     </div>
@@ -377,13 +376,18 @@
         <ul class="weather-list" id="weatherFavoritesList"></ul>
       </div>
       <div id="weatherMajorsBlock">
-        <div class="weather-section-label" data-i18n="weather.majorCities">Featured places</div>
+        <div class="weather-discovery-heading">
+          <div class="weather-section-label" data-i18n="weather.majorCities">Featured places</div>
+          <button type="button" id="weatherFilters" aria-expanded="false" aria-controls="weatherDiscovery" hidden>
+            <span>Region</span> · <span>Sort</span>
+          </button>
+        </div>
         <div class="weather-product-controls" id="weatherDiscovery">
           <label><span data-i18n="weather.region">Region</span><select id="weatherRegion"><option value="" data-i18n="weather.allRegions">All regions</option></select></label>
-          <label><span data-i18n="weather.sort">Sort</span><select id="weatherSort"><option value="featured" data-i18n="weather.featuredOrder">Featured</option><option value="skies" data-i18n="weather.interestingSkies">Interesting skies</option><option value="temperature" data-i18n="weather.warmestFirst">Warmest first</option><option value="local-time" data-i18n="weather.localTimeOrder">Local time</option></select></label>
-          <button type="button" class="weather-btn" id="weatherCollapse" hidden data-i18n="weather.showPreview">Show fewer places</button>
+          <label><span data-i18n="weather.sort">Sort</span><select id="weatherSort"><option value="featured" data-i18n="weather.featuredOrder">Featured</option><option value="sunset" data-i18n="weather.followSunset">Follow the sunset</option><option value="skies" data-i18n="weather.interestingSkies">Interesting skies</option><option value="temperature" data-i18n="weather.warmestFirst">Warmest first</option><option value="local-time" data-i18n="weather.localTimeOrder">Local time</option></select></label>
         </div>
         <ul class="weather-list" id="weatherList"></ul>
+        <button type="button" class="weather-more" id="weatherCollapse" hidden data-i18n="weather.showPreview">Show fewer places</button>
         <button type="button" class="weather-more" id="weatherMore" hidden data-i18n="weather.showAllPlaces">Show all places</button>
       </div>
       <div class="weather-my-sky-empty" id="weatherMySkyEmpty" hidden>
@@ -395,6 +399,7 @@
         </div>
       </div>
     </div>
+        <button type="button" class="weather-btn weather-install-action" id="weatherInstall" hidden data-i18n="weather.install">Install duskline</button>
     <p class="weather-attribution" data-i18n="weather.attribution">Data: U.S. forecasts &amp; alerts NWS · international public alerts IFRC Alert Hub (CAP) · worldwide forecasts Open-Meteo (CC BY 4.0). Guidance only — not for emergencies.</p>
     <p class="weather-attribution weather-attribution-air"><span data-i18n="weather.aqi">Air quality</span>: <a href="https://confluence.ecmwf.int/spaces/CKB/pages/202173092/CAMS+Regional+European+air+quality+analysis+and+forecast+data+documentation" target="_blank" rel="noopener noreferrer">CAMS ENSEMBLE</a> · <a href="https://open-meteo.com/" target="_blank" rel="noopener noreferrer">Open-Meteo</a></p>
   </div>
