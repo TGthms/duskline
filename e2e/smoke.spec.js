@@ -94,25 +94,29 @@ test('search combobox has an accessible name', async ({ page }) => {
   await expect(page.locator('#weatherError')).toHaveAttribute('role', 'alert');
 });
 
-test('detail storm effects release completed timers and stop when detail closes', async ({ page }) => {
-  await page.goto('/');
-  const beforeClose = await page.evaluate(async () => {
-    const api = window.DusklineWeather.factories.sky({ motionLevel: () => 'full' });
-    const sky = document.getElementById('weatherDetailSky');
-    const fx = document.getElementById('weatherDetailFx');
-    api.paintSkyMode(sky, 95, new Date().toISOString(), { hour: 12 });
-    await new Promise((resolve) => setTimeout(resolve, 3000));
-    return { activeOneShotTimers: fx._wxBoltTimers.size, recurringTimer: !!fx._wxBolt };
+test('detail storm effects release completed flashes and stop when detail closes', async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem('duskline-motion', 'full'));
+  await page.goto('/?city=paris');
+  await expect(page.locator('.weather-hourly-item').first()).toBeVisible();
+  await page.clock.install();
+  const fx = page.locator('#weatherDetailFx');
+  await page.evaluate(() => {
+    const api = window.DusklineWeather.factories.sky({motionLevel: () => 'full'});
+    api.paintSkyMode(document.getElementById('weatherDetailSky'), 95, new Date().toISOString(), {hour:12});
   });
-  expect(beforeClose.activeOneShotTimers).toBe(0);
-  expect(beforeClose.recurringTimer).toBe(true);
-
-  await page.evaluate(() => window.closeWeatherDetail());
-  const afterClose = await page.locator('#weatherDetailFx').evaluate((fx) => ({
-    activeOneShotTimers: fx._wxBoltTimers.size,
-    recurringTimer: !!fx._wxBolt
-  }));
-  expect(afterClose).toEqual({ activeOneShotTimers: 0, recurringTimer: false });
+  await page.clock.fastForward(9200);
+  await expect.poll(() => fx.evaluate(el => {
+    const storm = el._wxStorm;
+    return {
+      scheduled: !!storm?.next,
+      finished: storm?.exposure === null && storm?.channel === null,
+      bolt: !!el.querySelector('.wx-lightning-bolt')
+    };
+  })).toEqual({scheduled:true, finished:true, bolt:false});
+  await page.locator('#weatherDetailBack').click();
+  await expect.poll(() => fx.evaluate(el => !!el._wxStorm)).toBe(false);
+  await page.clock.fastForward(35000);
+  expect(await fx.locator('.wx-lightning.is-exposed').count()).toBe(0);
 });
 
 test('loads the branded weather shell and all locales', async ({ page }) => {
@@ -954,10 +958,10 @@ test('city sky retains its scene on scroll and suspends motion while a chart cov
   await page.locator('.weather-hourly-item').first().click();
   await expect(page.locator('#weatherSheet')).toHaveClass(/open/);
   await expect(rain).toHaveCSS('animation-play-state','paused');
-  expect(await fx.evaluate(el => !!el._wxBolt)).toBe(false);
+  expect(await fx.evaluate(el => !!el._wxStorm?.next)).toBe(false);
   await page.locator('#weatherSheetClose').click();
   await expect(rain).toHaveCSS('animation-play-state','running');
-  await expect.poll(() => fx.evaluate(el => !!el._wxBolt)).toBe(true);
+  await expect.poll(() => fx.evaluate(el => !!el._wxStorm?.next)).toBe(true);
   await page.evaluate(() => {
     Object.defineProperty(navigator, 'share', {
       configurable: true,
@@ -970,12 +974,12 @@ test('city sky retains its scene on scroll and suspends motion while a chart cov
   await page.locator('#weatherDetailShare').click();
   await page.locator('[data-share=link]').click();
   await expect(rain).toHaveCSS('animation-play-state', 'paused');
-  expect(await fx.evaluate(el => !!el._wxBolt)).toBe(false);
+  expect(await fx.evaluate(el => !!el._wxStorm?.next)).toBe(false);
   await page.locator('[data-share=link]').evaluate(button => button.click());
   expect(await page.evaluate(() => window.shareCalls)).toBe(1);
   await page.evaluate(() => window.cancelShare());
   await expect(rain).toHaveCSS('animation-play-state', 'running');
-  await expect.poll(() => fx.evaluate(el => !!el._wxBolt)).toBe(true);
+  await expect.poll(() => fx.evaluate(el => !!el._wxStorm?.next)).toBe(true);
 });
 
 test('precipitation survives a refresh, changes depth and releases inactive layers', async ({ page }) => {
@@ -1011,7 +1015,7 @@ test('precipitation survives a refresh, changes depth and releases inactive laye
     const snow = await visibleLayers('.wx-snow');
     const fades = document.querySelectorAll('.wx-precip-veil').length;
     const east = new DOMMatrix(getComputedStyle(fx.querySelector('.wx-snow')).transform).c;
-    const clearedRain = !fx.querySelector('.wx-rain, .wx-lightning') && !fx._wxBolt;
+    const clearedRain = !fx.querySelector('.wx-rain, .wx-lightning') && !fx._wxStorm;
     paint(0);
     return { drizzle, rain, continued, snow, windReversed: west > 0 && east < 0,
       fades, clearedRain, clearedSnow: !document.querySelector('.wx-precip, .wx-precip-veil') };

@@ -31,171 +31,166 @@
       }
     }
 
+    function clearStormExposure(storm) {
+      storm.wrap.classList.remove('is-exposed');
+      if (storm.exposure) {
+        storm.exposure.onfinish = null;
+        storm.exposure.cancel();
+      }
+      storm.channel?.cancel();
+      storm.bolt?.remove();
+      storm.exposure = null;
+      storm.channel = null;
+      storm.bolt = null;
+    }
+
     function stopStormFx(host) {
-      if (!host) return;
-      const timers = host._wxBoltTimers;
-      if (timers && typeof timers.forEach === 'function') {
-        timers.forEach(function (timer) {
-          try { clearTimeout(timer); } catch (e) {}
-        });
-      }
-      host._wxBoltTimers = new Set();
-      if (host._wxBolt) {
-        try { clearTimeout(host._wxBolt); } catch (e) {}
-        host._wxBolt = 0;
-      }
-      const bolt = host.querySelector('.wx-lightning');
-      if (bolt) bolt.classList.remove('is-leader', 'is-flash', 'is-flash-2');
-      host.classList.remove('wx-sky-flash', 'wx-sky-flash-soft');
+      const storm = host?._wxStorm;
+      if (!storm) return;
+      clearTimeout(storm.next);
+      clearStormExposure(storm);
+      delete host._wxStorm;
     }
 
     function randRange(a, b) {
       return a + Math.random() * (b - a);
     }
 
-    function boltSegment(x0, y0, x1, y1, jag) {
-      const pts = [[x0, y0]];
-      // Subdivide the channel so small branches follow the larger bends.
-      function trace(ax, ay, bx, by, depth) {
+    function boltSegment(x0, y0, x1, y1, depth) {
+      const points = [[x0, y0]];
+      // Bigger deviations shape the main bends. Finer ones roughen the channel.
+      function trace(ax, ay, bx, by, remaining) {
         const dx = bx - ax;
         const dy = by - ay;
-        if (depth === 0 || Math.hypot(dx, dy) < .8) {
-          pts.push([bx, by]);
+        if (remaining === 0 || Math.hypot(dx, dy) < 1.6) {
+          points.push([bx, by]);
           return;
         }
-        const displacement = randRange(-.085, .085) * jag;
-        const fraction = randRange(.37, .63);
-        const mx = ax + dx * fraction - dy * displacement;
-        const my = ay + dy * fraction + dx * displacement;
-        trace(ax, ay, mx, my, depth - 1);
-        trace(mx, my, bx, by, depth - 1);
+        const offset = randRange(-.23, .23);
+        const fraction = randRange(.35, .65);
+        const mx = ax + dx * fraction - dy * offset;
+        const my = ay + dy * fraction + dx * offset;
+        trace(ax, ay, mx, my, remaining - 1);
+        trace(mx, my, bx, by, remaining - 1);
       }
-      trace(x0, y0, x1, y1, 6);
-      return pts;
+      trace(x0, y0, x1, y1, depth);
+      return points;
     }
 
-    function ptsToPath(pts) {
-      let d = 'M' + pts[0][0].toFixed(2) + ' ' + pts[0][1].toFixed(2);
-      for (let i = 1; i < pts.length; i++) {
-        d += 'L' + pts[i][0].toFixed(2) + ' ' + pts[i][1].toFixed(2);
-      }
-      return d;
-    }
-
-    function paintBoltSvg(svg) {
-      if (!svg) return { x: 50 };
+    function makeBolt(direction) {
       const NS = 'http://www.w3.org/2000/svg';
-      while (svg.firstChild) svg.removeChild(svg.firstChild);
-      svg.setAttribute('viewBox', '0 0 240 90');
-      svg.setAttribute('preserveAspectRatio', 'none');
-      const cloudToCloud = Math.random() < 0.6;
-      let x0;
-      let main;
-      if (cloudToCloud) {
-        const fromLeft = Math.random() < .5;
-        x0 = fromLeft ? randRange(12, 52) : randRange(188, 228);
-        const x1 = x0 + randRange(38, 72) * (fromLeft ? 1 : -1);
-        main = boltSegment(x0, randRange(8, 22), x1, randRange(10, 26), 1.8);
-      } else {
-        x0 = Math.random() < .5 ? randRange(30, 72) : randRange(168, 210);
-        const x1 = Math.max(20, Math.min(220, x0 + randRange(-28, 28)));
-        main = boltSegment(x0, randRange(2, 8), x1, randRange(42, 68), 2.1);
+      const svg = document.createElementNS(NS, 'svg');
+      svg.setAttribute('class', 'wx-lightning-bolt');
+      svg.setAttribute('viewBox', '0 0 240 160');
+      svg.setAttribute('aria-hidden', 'true');
+      const sideways = Math.random() < .46;
+      const main = boltSegment(120, 36, 120 + direction * randRange(24, 88),
+        sideways ? randRange(47, 77) : randRange(99, 145), 5);
+
+      function addChannel(points, fork = false) {
+        const d = points.map(([x, y], index) => (index ? 'L' : 'M') + x.toFixed(1) + ' ' + y.toFixed(1)).join(' ');
+        for (const stroke of ['wx-bolt-glow', 'wx-bolt-core']) {
+          const path = document.createElementNS(NS, 'path');
+          path.setAttribute('d', d);
+          path.setAttribute('class', stroke + (fork ? ' wx-bolt-fork' : ''));
+          svg.appendChild(path);
+        }
       }
-      const forks = [];
-      const forkN = 1 + Math.floor(Math.random() * 3);
-      for (let i = 0; i < forkN; i++) {
-        const from = main[2 + Math.floor(Math.random() * Math.max(1, main.length - 5))];
-        const dir = i % 2 === 0 ? 1 : -1;
-        const fy = Math.min(72, from[1] + randRange(6, 16));
-        forks.push(boltSegment(
-          from[0], from[1],
-          from[0] + dir * randRange(8, 22),
-          fy,
-          1.5
-        ));
+
+      addChannel(main);
+      const forkCount = Math.random() < .55 ? 2 : 1;
+      for (let i = 0; i < forkCount; i++) {
+        // Take separate junctions along the trunk and let the branches taper
+        // away from its direction. A return stroke uses the same channels.
+        const at = Math.floor(main.length * randRange(.22 + i * .31, .49 + i * .31));
+        const [x, y] = main[at];
+        const side = sideways ? direction : i === 0 ? -direction : direction;
+        const branch = boltSegment(x, y, x + side * randRange(17, 36), y + randRange(13, 37), 3);
+        addChannel(branch, true);
+        if (i === 0 && Math.random() < .34) {
+          const [bx, by] = branch[Math.floor(branch.length * .58)];
+          addChannel(boltSegment(bx, by, bx - side * randRange(5, 16), by + randRange(8, 17), 2), true);
+        }
       }
-      function addPath(d, cls) {
-        const p = document.createElementNS(NS, 'path');
-        p.setAttribute('d', d);
-        p.setAttribute('class', cls);
-        p.setAttribute('fill', 'none');
-        p.setAttribute('stroke-linecap', 'round');
-        p.setAttribute('stroke-linejoin', 'round');
-        svg.appendChild(p);
-      }
-      addPath(ptsToPath(main), 'wx-bolt-glow');
-      addPath(ptsToPath(main), 'wx-bolt-core');
-      for (let i = 0; i < forks.length; i++) {
-        addPath(ptsToPath(forks[i]), 'wx-bolt-glow wx-bolt-fork');
-        addPath(ptsToPath(forks[i]), 'wx-bolt-core wx-bolt-fork');
-      }
-      return { x: (x0 / 240) * 100 };
+      return svg;
     }
 
-    function later(host, ms, fn) {
-      const timers = host._wxBoltTimers || (host._wxBoltTimers = new Set());
-      let id = 0;
-      id = window.setTimeout(function () {
-        timers.delete(id);
-        fn();
-      }, ms);
-      timers.add(id);
-      return id;
+    function exposeStorm(wrap, storm) {
+      if (storm.exposure) clearStormExposure(storm);
+      const visible = Math.random() < .26;
+      const restrike = Math.random() < (visible ? .57 : .28);
+      const strength = visible ? randRange(.45, .63) : randRange(.27, .46);
+      const lead = randRange(20, 44);
+      const peak = lead + randRange(18, 36);
+      const fade = peak + randRange(44, 73);
+      const echo = fade + randRange(31, 65);
+      const duration = (restrike ? echo : fade) + randRange(94, 164);
+      const position = Math.random();
+      const direction = position < .5 ? -1 : 1;
+      // Visible filaments run outward from the sides of the centered hero.
+      const x = visible ? (direction < 0 ? 18 : 58) + position * 24 : 14 + position * 72;
+      const y = visible ? randRange(34, 65) : randRange(34, 113);
+      wrap.style.setProperty('--wx-bolt-x', x + '%');
+      wrap.style.setProperty('--wx-bolt-y', y + 'px');
+      wrap.style.setProperty('--wx-flash-width', randRange(17, 33) + 'vw');
+      wrap.style.setProperty('--wx-flash-height', randRange(63, 112) + 'px');
+
+      function pulse(amplitude, leader, afterglow, returnStroke, end) {
+        const frames = [
+          { opacity: 0, offset: 0 },
+          { opacity: leader, offset: lead / duration },
+          { opacity: amplitude, offset: peak / duration, easing: 'ease-out' },
+          { opacity: afterglow, offset: fade / duration }
+        ];
+        if (restrike) {
+          frames.push({ opacity: afterglow, offset: (echo - 13) / duration },
+            { opacity: returnStroke, offset: echo / duration, easing: 'ease-out' });
+        }
+        frames.push({ opacity: 0, offset: end / duration });
+        return frames;
+      }
+
+      wrap.classList.add('is-exposed');
+      if (visible) {
+        const bolt = makeBolt(direction);
+        storm.bolt = bolt;
+        wrap.appendChild(bolt);
+        // The narrow channel disappears sooner than light scattered by clouds.
+        const cutoff = (restrike ? echo : fade) + 31;
+        storm.channel = bolt.animate(pulse(.69, .09, 0, .38, cutoff), duration);
+      }
+      const flash = wrap.querySelector('.wx-lightning-flash');
+      storm.exposure = flash.animate(pulse(strength, strength * .13, strength * .16,
+        strength * randRange(.34, .54), duration), duration);
+      storm.exposure.onfinish = () => clearStormExposure(storm);
     }
 
-    function resumeStormFx(host) {
-      if (!host) return;
-      armStormFx(host);
+    function stormIsVisible(host) {
+      return host?.isConnected && !document.hidden && motionFull() &&
+        host.classList.contains('wx-sky--storm') &&
+        !host.closest('.wx-below-hero, .wx-sheet-open, .weather-map-open');
     }
 
     function armStormFx(host) {
-      stopStormFx(host);
-      if (!host || document.hidden || host.closest('.wx-below-hero, .wx-sheet-open, .weather-map-open') || !motionFull()) return;
-      if (!host.classList.contains('wx-sky--storm')) return;
+      if (!stormIsVisible(host)) {
+        stopStormFx(host);
+        return;
+      }
+      // Forecast refreshes can repaint the same visible storm.
+      if (host._wxStorm) return;
+      const wrap = host.querySelector('.wx-lightning');
+      if (!wrap) return;
+      const storm = host._wxStorm = { wrap };
       const fire = function () {
-        if (!host.classList.contains('wx-sky--storm')) return;
-        if (document.hidden || host.closest('.wx-below-hero, .wx-sheet-open, .weather-map-open')) return;
-        const wrap = host.querySelector('.wx-lightning');
-        if (!wrap) return;
-        let svg = wrap.querySelector('.wx-lightning-bolt');
-        if (!svg) {
-          svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
-          svg.setAttribute('class', 'wx-lightning-bolt');
-          svg.setAttribute('viewBox', '0 0 240 90');
-          svg.setAttribute('preserveAspectRatio', 'xMidYMin meet');
-          svg.setAttribute('aria-hidden', 'true');
-          wrap.appendChild(svg);
+        if (!stormIsVisible(host) || !wrap.isConnected) {
+          stopStormFx(host);
+          return;
         }
-        const hit = paintBoltSvg(svg);
-        wrap.style.setProperty('--wx-bolt-opacity', Math.random() < .72 ? '0' : '.76');
-        wrap.style.setProperty('--wx-bolt-x', hit.x.toFixed(1) + '%');
-        wrap.classList.remove('is-flash', 'is-flash-2');
-        wrap.classList.add('is-leader');
-        later(host, 35, function () {
-          if (!host.classList.contains('wx-sky--storm')) return;
-          wrap.classList.remove('is-leader');
-          wrap.classList.add('is-flash');
-          host.classList.add('wx-sky-flash');
-          later(host, 70, function () {
-            wrap.classList.remove('is-flash');
-            host.classList.remove('wx-sky-flash');
-            later(host, 40, function () {
-              if (!host.classList.contains('wx-sky--storm')) return;
-              // Return strokes travel along the first channel.
-              wrap.classList.add('is-flash-2');
-              host.classList.add('wx-sky-flash-soft');
-              later(host, 90, function () {
-                wrap.classList.remove('is-flash-2');
-                host.classList.remove('wx-sky-flash-soft');
-              });
-            });
-          });
-        });
-        const heavy = host.getAttribute('data-wx-intensity') === 'heavy';
-        const gap = heavy ? randRange(4100, 11500) : randRange(8300, 24000);
-        host._wxBolt = window.setTimeout(fire, gap);
+        exposeStorm(wrap, storm);
+        const heavy = host.dataset.wxIntensity === 'heavy';
+        storm.next = window.setTimeout(fire, heavy ? randRange(8500, 19000) : randRange(14000, 34000));
       };
-      host._wxBolt = window.setTimeout(fire, randRange(1800, 6700));
+      storm.next = window.setTimeout(fire, randRange(4600, 9100));
     }
 
     function celestialPos(hour, isRow) {
@@ -820,7 +815,7 @@
         }
       }
       const lightning = box.querySelector('.wx-lightning');
-      if (mode !== 'storm') lightning?.remove();
+      if (mode !== 'storm' || !motionFull()) lightning?.remove();
       else if (!lightning) {
         box.insertAdjacentHTML('beforeend',
           '<div class="wx-ornament wx-lightning"><div class="wx-lightning-flash"></div></div>');
@@ -965,7 +960,7 @@
       paintSkyModeClassOnly: paintSkyModeClassOnly,
       paintSkyMode: paintSkyMode,
       pauseStormFx: stopStormFx,
-      resumeStormFx: resumeStormFx
+      resumeStormFx: armStormFx
     };
   };
 })(window);
