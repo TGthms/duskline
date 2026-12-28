@@ -4,6 +4,52 @@
   if (!W || !W.active) return;
   const degrees = 180 / Math.PI;
   const unit = n => Math.min(1, Math.max(0, n));
+  // Rounded J2000 right ascension and declination in degrees, visual magnitude,
+  // and a warm tint flag. Only the bright accents use catalogue coordinates.
+  // https://rwoconne.github.io/rwoclass/astr1230/table-of-brightest-stars-Cosmobrain.html
+  const brightStars = [
+    [101.29,-16.72,-1.46,0],
+    [95.99,-52.7,-0.72,0],
+    [213.92,19.18,-0.04,1],
+    [219.9,-60.84,-0.01,0],
+    [279.23,38.78,0.03,0],
+    [79.17,46,0.08,1],
+    [78.63,-8.2,0.12,0],
+    [114.83,5.22,0.38,0],
+    [24.43,-57.24,0.46,0],
+    [88.79,7.41,0.5,1],
+    [210.96,-60.37,0.61,0],
+    [297.7,8.87,0.77,0],
+    [68.98,16.51,0.85,1],
+    [247.35,-26.43,0.96,1],
+    [201.3,-11.16,0.98,0],
+    [116.33,28.03,1.14,1],
+    [344.41,-29.62,1.16,0],
+    [191.93,-59.69,1.25,0],
+    [310.36,45.28,1.25,0],
+    [186.65,-63.1,1.33,0],
+    [152.09,11.97,1.35,0],
+    [104.66,-28.97,1.5,0]
+  ];
+  // Approximate local sky for the forecast instant. Atmospheric refraction
+  // and precession are negligible at this scale. See aa.usno.navy.mil/faq/GAST.
+  function visibleStars(at, lat, lon) {
+    if (![at, lat, lon].every(Number.isFinite) || Math.abs(lat) > 90 || Math.abs(lon) > 180) return [];
+    const days = (at - Date.UTC(2000,0,1,12)) / dayMs;
+    const sidereal = 15 * ((18.697375 + 24.065709824279 * days) % 24) + lon;
+    const north = Math.sin(lat / degrees), equator = Math.cos(lat / degrees);
+    const visible = [];
+    for (const [ra, dec, magnitude, warm] of brightStars) {
+      const h = (sidereal - ra) / degrees;
+      const d = dec / degrees;
+      const up = equator * Math.cos(d) * Math.cos(h) + north * Math.sin(d);
+      if (up < .1) continue;
+      const azimuth = Math.atan2(-Math.sin(h), Math.tan(d)*equator - north*Math.cos(h));
+      visible.push({azimuth:(azimuth * degrees + 360) % 360,
+        altitude:Math.asin(Math.min(1, up)) * degrees, magnitude, warm});
+    }
+    return visible;
+  }
   const dayMs = 86400000;
   const sunsetGraceMs = 20 * 60000;
   const sunsetDays = new Map();
@@ -145,5 +191,5 @@
     return data.active.includes(longitude * 181 + Math.round(lat) + 90);
   }
 
-  W.atmosphere = {astronomy, goldenHours, sunsetSequence, lighting, aurora};
+  W.atmosphere = {astronomy, goldenHours, sunsetSequence, lighting, aurora, visibleStars};
 })(window);

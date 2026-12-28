@@ -939,7 +939,7 @@ test('city sky retains its scene on scroll and suspends motion while a chart cov
   const scroll = page.locator('#weatherDetailScroll');
   await sky.evaluate(el => {
     const api = window.DusklineWeather.factories.sky({motionLevel:()=> 'full'});
-    api.applySky(el, 0, null, {night:true,usAqi:300});
+    api.applySky(el, 0, null, {night:true,usAqi:300,lat:48.85,lon:2.35,at:Date.parse('2026-10-06T22:00Z')});
   });
   await expect(sky).not.toHaveAttribute('data-meteor','');
   await expect(sky.locator('.wx-stars i').first()).toHaveCSS('animation-play-state','running');

@@ -141,3 +141,22 @@ test('motion off preserves weather lighting and stops particle work', async ({pa
     expect(frame.moving).toBe(0);
   }
 });
+
+test('a crescent blocks the bright star behind it after rotating to landscape', async ({page}) => {
+  await page.setViewportSize({width:390,height:844});
+  await page.goto('/?city=paris');
+  await expect(page.locator('.wx-preview-open')).toBeVisible();
+  const sky = page.locator('#weatherDetailSky');
+  await sky.evaluate(el => {
+    const api = window.DusklineWeather.factories.sky({motionLevel:()=> 'full'});
+    api.applySky(el, 0, null, {night:true,lat:-33.92,lon:18.42,at:Date.parse('2026-02-16T03:00Z')});
+  });
+  const star = sky.locator('.wx-stars i[data-lunar-edge]').first();
+  await expect(sky).toHaveAttribute('data-moon','');
+  await expect(star).toBeVisible();
+  await page.setViewportSize({width:844,height:390});
+  await expect(star).toBeHidden();
+  await expect(sky.locator('.wx-moon')).toBeVisible();
+  await page.setViewportSize({width:390,height:844});
+  await expect(star).toBeVisible();
+});

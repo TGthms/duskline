@@ -74,3 +74,20 @@ test('golden hours include a late sunset from the previous solar day', () => {
     [start, +previous.sunset], [+today.sunrise, +today.goldenHourEnd], [+today.goldenHour, end]
   ]);
 });
+
+test('bright accents cross the meridian at the appropriate sidereal hour', () => {
+  const {visibleStars} = window.DusklineWeather.atmosphere;
+  const at = Date.UTC(2000,0,1,12);
+  // At J2000, choose the meridian where Sirius is due south at the equator.
+  const longitude = 101.29 - 18.697375 * 15;
+  const sirius = visibleStars(at,0,longitude).find(star=>star.magnitude === -1.46);
+  assert.ok(Math.abs(sirius.altitude - 73.28) < .01);
+  assert.ok(Math.abs(sirius.azimuth - 180) < .01);
+  assert.equal(visibleStars(at,0,longitude + 180).some(star=>star.magnitude === -1.46),false);
+  assert.equal(visibleStars(at + 12 * 3600000,0,longitude).some(star=>star.magnitude === -1.46),false);
+  assert.equal(visibleStars(at,NaN,10).length,0);
+  for (const star of visibleStars(at,90,0)) {
+    assert.ok(star.altitude > 0 && star.altitude <= 90);
+    assert.ok(star.azimuth >= 0 && star.azimuth < 360);
+  }
+});

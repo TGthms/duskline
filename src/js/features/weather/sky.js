@@ -322,12 +322,31 @@
         ctx.fillStyle = gradient;
         ctx.fillRect(x-halo, y-halo, halo*2, halo*2);
       }
-      el.querySelectorAll('.wx-stars i').forEach((point, i) => {
-        point.style.animationDuration = (7 + sample() * 10).toFixed(2) + 's';
-        point.style.left = ([6,61,84,17][i] + sample()*10) + '%';
-        point.style.top = ([92,74,202,255][i] + sample()*40) + 'px';
-      });
       field.dataset.seed = String(seed);
+    }
+
+    function placeStarAccents(el, opts, light) {
+      const stars = W.atmosphere.visibleStars(opts.at, opts.lat, opts.lon);
+      const points = el.querySelectorAll('.wx-stars i');
+      let index = 0;
+      for (const star of stars) {
+        const x = star.azimuth / 3.6;
+        const y = 316 - 3.15 * star.altitude;
+        // Keep bright cores clear of the reading and the dark limb of the moon.
+        if ((x > 33 && x < 67) || (light.moonVisible && Math.abs(x-light.x) < 12 && Math.abs(y-light.y) < 42)) continue;
+        const point = points[index++];
+        point.style.left = x.toFixed(2) + '%';
+        point.style.top = Math.round(y) + 'px';
+        // Short landscape screens pin the moon to the upper right. Let CSS
+        // handle rotation without remeasuring or repainting the star field.
+        point.toggleAttribute('data-lunar-edge', x > 84 && Math.abs(y - 114) < 42);
+        point.style.animationDuration = (7.5 + star.magnitude * 2 + index) + 's';
+        point.style.color = star.warm ? '#ffe0bd' : '#e2f1ff';
+        point.style.setProperty('--core', (2.3 - star.magnitude * .38).toFixed(2) + 'px');
+        point.hidden = false;
+        if (index === points.length) break;
+      }
+      while (index < points.length) points[index++].hidden = true;
     }
 
     // Shade a small sphere once per hour. A stable relief field keeps the
@@ -464,6 +483,7 @@
       el.toggleAttribute('data-meteor', meteor);
       if (night && code <= 2) {
         starField(el, opts.seed || 0);
+        placeStarAccents(el, opts, light);
         if (moonVisible) paintMoon(el, opts.at ?? Date.now(), bodies);
       }
     }
@@ -490,27 +510,15 @@
       const unknown = code == null || !Number.isFinite(code);
       if (unknown) code = 3;
       const s = skyFor(code, hour, seed, opts.night);
-      // Keep labels legible against each city's actual gradient, independent
-      // of the page's system appearance.
-      function luminance(hex) {
-        try {
-          const h = hex.replace('#', '');
-          const rgb = [0, 2, 4].map((i) => parseInt(h.slice(i, i + 2), 16) / 255);
-          return rgb.map((v) => v <= .03928 ? v / 12.92 : Math.pow((v + .055) / 1.055, 2.4))
-            .reduce((sum, v, i) => sum + v * [0.2126, 0.7152, 0.0722][i], 0);
-        } catch (e) { return 0.12; }
-      }
       const night = typeof opts !== "undefined" && typeof opts.night === "boolean" ? opts.night : hour < 6 || hour >= 20;
       const isStorm = (code || 0) >= 95;
       // Detail tiles follow the city's sky — light frost by day, navy glass at
       // night/storm. Hero type on the gradient stays light either way.
       const modsLight = !opts.isRow && !night && !isStorm;
-      const lightSky = modsLight || (luminance(s.c1) + luminance(s.c2)) / 2 > .22;
       el.classList.toggle('wx-mods-light', modsLight);
       el.style.setProperty('--wx-content', '#f4f8ff');
       el.style.setProperty('--wx-content-muted', 'rgba(244,248,255,.78)');
       el.style.setProperty('--wx-content-shadow', 'rgba(0,0,0,.42)');
-      el.style.setProperty('--wx-sky-bright', lightSky ? '1' : '0');
       if (modsLight) {
         el.style.setProperty('--wx-mod-ink', '#16344f');
         el.style.setProperty('--wx-mod-muted', 'rgba(22, 52, 79, 0.62)');
@@ -524,12 +532,6 @@
       el.style.setProperty('--wx-sky-1', s.c1);
       el.style.setProperty('--wx-sky-2', s.c2);
 
-      // Celestial position from local hour
-      const pos = celestialPos(hour, isRow);
-      el.style.setProperty('--wx-sun-left', pos.left.toFixed(1) + '%');
-      el.style.setProperty('--wx-sun-top', pos.top.toFixed(1) + '%');
-      el.style.setProperty('--wx-sun-size', pos.size.toFixed(0) + 'px');
-      const listStatic = WEATHER_STATIC_LIST_FX && isRow;
       const intensity = precipIntensity(code, opts.precipMm);
       if (!isRow && !opts.noOrnaments) {
         ensureOrnaments(el);
@@ -554,56 +556,12 @@
         }
       }
 
-      if (level === 'off') {
-        el.style.setProperty('--wx-fx-bg', 'none');
-        el.style.setProperty('--wx-fx-bg-2', 'none');
-        el.style.setProperty('--wx-fx-opacity', '0');
-        if (isRow || opts.noOrnaments) {
-          paintSkyModeClassOnly(el, code || 0, hour, { isRow: isRow, night, staticFx: true });
-        } else {
-          paintSkyMode(el, code || 0, isoTime, {
-            hour, seed, isRow, intensity, night, staticFx: true
-          });
-        }
-        return;
-      }
-      // Soft atmospheric base (mist/veil) — particles are separate ornaments
-      const sunGlow = `radial-gradient(circle at ${pos.left.toFixed(1)}% ${pos.top.toFixed(1)}%, rgba(255,230,150,.48), transparent 44%)`;
-      // Cool wet-atmosphere veil under rain (supports the drop layer)
-      const rainVeil = 'radial-gradient(ellipse at 40% 0%, rgba(140,175,210,.38), transparent 55%), linear-gradient(180deg, rgba(90,120,150,.12) 0%, rgba(50,70,95,.28) 100%), radial-gradient(ellipse at 70% 60%, rgba(160,190,220,.16), transparent 50%)';
-      const snow = 'radial-gradient(circle at 20% 30%, rgba(255,255,255,.28) 0 1.2px, transparent 2.2px), radial-gradient(circle at 70% 60%, rgba(255,255,255,.2) 0 1px, transparent 2px), radial-gradient(circle at 45% 75%, rgba(255,255,255,.16) 0 1px, transparent 2px), radial-gradient(ellipse at 50% 0%, rgba(220,230,245,.2), transparent 50%)';
-      const cloud = 'radial-gradient(ellipse at 28% 18%, rgba(255,255,255,.28), transparent 50%), radial-gradient(ellipse at 72% 38%, rgba(255,255,255,.16), transparent 44%), radial-gradient(ellipse at 50% 90%, rgba(255,255,255,.08), transparent 40%)';
-      const clear = sunGlow + ', radial-gradient(ellipse at 50% -10%, rgba(255,255,255,.32), transparent 55%)';
-      const dawn = sunGlow + ', radial-gradient(ellipse at 30% 90%, rgba(255,160,100,.32), transparent 50%), radial-gradient(ellipse at 80% 20%, rgba(255,200,160,.15), transparent 40%)';
-      const dusk = sunGlow + ', radial-gradient(ellipse at 70% 85%, rgba(255,120,80,.34), transparent 50%), radial-gradient(ellipse at 20% 30%, rgba(120,80,160,.18), transparent 45%)';
-      const nightFx = 'radial-gradient(circle at 72% 18%, rgba(255,255,255,.5) 0 1.2px, transparent 2px), radial-gradient(circle at 30% 40%, rgba(255,255,255,.3) 0 1px, transparent 2px), radial-gradient(ellipse at 50% 100%, rgba(80,100,180,.24), transparent 50%)';
-      const storm = 'radial-gradient(ellipse at 40% 0%, rgba(140,120,220,.35), transparent 52%), radial-gradient(ellipse at 60% 30%, rgba(50,35,80,.3), transparent 45%), ' + rainVeil;
-      let fx = clear, fx2 = cloud, op = isRow ? 0.48 : 0.55;
-      if (s.fx === 'rain') { fx = rainVeil; fx2 = cloud; op = isRow ? 0.55 : 0.68; }
-      else if (s.fx === 'snow') { fx = snow; fx2 = cloud; op = 0.58; }
-      else if (s.fx === 'storm') { fx = storm; fx2 = cloud; op = 0.72; }
-      else if (s.fx === 'fog') { fx = 'linear-gradient(180deg, rgba(200,210,220,.2), rgba(120,130,140,.28))'; fx2 = cloud; op = 0.45; }
-      else if (s.fx === 'cloud') { fx = cloud; fx2 = sunGlow; op = 0.52; }
-      else if (s.fx === 'clear-night') { fx = nightFx; fx2 = cloud; op = 0.48; }
-      else if (s.fx === 'clear-dawn') { fx = dawn; fx2 = cloud; op = 0.55; }
-      else if (s.fx === 'clear-dusk') { fx = dusk; fx2 = cloud; op = 0.55; }
-      if (listStatic && (s.fx === 'rain' || s.fx === 'snow' || s.fx === 'storm')) {
-        el.style.setProperty('--wx-fx-bg', cloud);
-        el.style.setProperty('--wx-fx-bg-2', 'none');
-        el.style.setProperty('--wx-fx-opacity', String(op * 0.45));
-      } else {
-        el.style.setProperty('--wx-fx-bg', fx);
-        el.style.setProperty('--wx-fx-bg-2', fx2);
-        el.style.setProperty('--wx-fx-opacity', level === 'reduced' ? String(op * 0.55) : String(op));
-      }
-      // List rows: mode class + CSS vars only (no ornament DOM — major battery win)
-      // Detail: full ornaments + rain when not noOrnaments
+      // The row palette and detail layers own their backgrounds in CSS.
+      // The outer detail shell only needs its palette and mode class.
       if (isRow || opts.noOrnaments) {
-        paintSkyModeClassOnly(el, code || 0, hour, { isRow: isRow, night, staticFx: listStatic || isRow });
-      } else if (!opts.noOrnaments) {
-        paintSkyMode(el, code || 0, isoTime, {
-          hour, seed, isRow, intensity, night, staticFx: false
-        });
+        paintSkyModeClassOnly(el, code, hour, {isRow, night, staticFx:isRow || level === 'off'});
+      } else {
+        paintSkyMode(el, code, isoTime, {hour, seed, isRow, intensity, night, staticFx:level === 'off'});
       }
     }
 

@@ -71,20 +71,6 @@
   position: relative;
   overflow: hidden;
 }
-.weather-shell::before {
-  content: '';
-  position: absolute; inset: 0;
-  pointer-events: none;
-  opacity: var(--wx-fx-opacity, 0.35);
-  background-image: var(--wx-fx-bg, none);
-  background-size: cover;
-  transition: opacity .4s ease;
-}
-html[data-motion-effective="off"] .weather-shell::before { opacity: 0 !important; animation: none !important; }
-html[data-motion-effective="reduced"] .weather-shell {
-  /* calm gradients only — no busy fx layer */
-  --wx-fx-opacity: 0;
-}
 .weather-shell > * { position: relative; z-index: 1; }
 
 /* Fullscreen detail — open/close motion owned by weather-app.css */

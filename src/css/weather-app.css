@@ -183,8 +183,6 @@ body.page-tools .weather-root.tools-page {
 .weather-row::after {
   content: '';
   position: absolute; inset: 0;
-  background-image: var(--wx-fx-bg, none);
-  opacity: var(--wx-fx-opacity, 0.3);
   pointer-events: none;
 }
 .weather-row > * { position: relative; z-index: 1; }
@@ -523,7 +521,6 @@ body.weather-detail-open .weather-page {
 .weather-detail-sky .wx-layer {
   position: absolute; inset: -10%;
   opacity: 0.45;
-  background-image: var(--wx-fx-bg, none);
   background-size: cover;
 }
 .weather-detail-sky .wx-layer-base {
@@ -2652,6 +2649,7 @@ html[data-motion-effective="off"] .weather-list li {
 }
 @media (orientation:landscape) and (max-height:500px) {
   .weather-detail-sky.wx-sky--night { --wx-sun-left:94% !important; --wx-sun-top:114px !important; }
+  .wx-sky--night[data-moon] .wx-stars i[data-lunar-edge] { display:none !important; }
   .weather-detail-sky :is(.wx-moon,.wx-sun) {
     left:94%;
     top:114px;
@@ -2725,24 +2723,30 @@ html[data-motion-effective="off"] .weather-list li {
 .wx-stars { display:none; }
 .wx-sky--night .wx-stars { display:block; inset:0; opacity:var(--wx-stars); }
 .wx-stars i { display:none; }
-html[data-motion-effective="full"] .wx-sky--night .wx-stars i {
+.wx-sky--night .wx-stars i:not([hidden]) {
   display:block;
   position:absolute;
   width:12px;
   height:12px;
   /* Keep the core and halo rasterized together as brightness changes. */
-  background:radial-gradient(circle,#fff,transparent 2px),
-    radial-gradient(circle,#cbdfff61,transparent 6px);
-  animation:wxTwinkle 12s steps(7) var(--wx-delay,0s) infinite;
+  background:radial-gradient(circle,currentColor,transparent var(--core,2px)),
+    radial-gradient(circle,#cbdfff50,transparent 6px);
+  opacity:.75;
+  transform:translate(-50%,-50%);
+}
+html[data-motion-effective="full"] .wx-sky--night .wx-stars i:not([hidden]) {
+  animation:wxTwinkle 12s steps(9) var(--wx-delay,0s) infinite;
 }
 .wx-stars i:nth-of-type(2) { --wx-delay:-3s; }
 .wx-stars i:nth-of-type(3) { --wx-delay:-9s; }
 .wx-stars i:nth-of-type(4) { --wx-delay:-6s; }
 @keyframes wxTwinkle {
-  0%, 100% { opacity:.33; }
-  25% { opacity:1; }
-  50% { opacity:.44; }
-  75% { opacity:.6; }
+  0%, 100% { opacity:.54; }
+  18% { opacity:.78; }
+  32% { opacity:.48; }
+  41% { opacity:1; }
+  57% { opacity:.62; }
+  82% { opacity:.83; }
 }
 .wx-stars canvas {
   width:100%;

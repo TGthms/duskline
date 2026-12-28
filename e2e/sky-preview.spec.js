@@ -7,11 +7,11 @@ const day = '2026-10-06';
 const times = [14, 15, 16].map(hour => `${day}T${hour}:00`);
 test.use({locale:'en-US', timezoneId:'America/Los_Angeles', reducedMotion:'no-preference'});
 
-async function mockShortForecast(page, daily) {
+async function mockShortForecast(page, daily, codes = [0, 0, 0]) {
   const forecast = {
     timezone:'Europe/Paris',
     current:{time:times[0], temperature_2m:20, weather_code:0, is_day:1},
-    hourly:{time:times, temperature_2m:[20, 21, 20], weather_code:[0, 0, 0]},
+    hourly:{time:times, temperature_2m:[20, 21, 20], weather_code:codes},
     daily
   };
   await page.route('https://api.open-meteo.com/**', route => {
@@ -139,4 +139,18 @@ test('closing a static preview returns keyboard focus to the hourly opener', asy
   await expect(slider).toBeFocused();
   await slider.press('Escape');
   await expect(open).toBeFocused();
+});
+
+test('repainting an expanded storm hour preserves the lightning schedule', async ({page})=>{
+  await mockShortForecast(page, null, [0,95,0]);
+  await page.goto(paris);
+  await page.locator('.wx-preview-open').click();
+  await page.locator('.wx-preview').getByRole('slider').press('ArrowRight');
+  await page.getByRole('button',{name:'Expand sky'}).click();
+  const fx = page.locator('#weatherDetailFx');
+  const before = await fx.evaluate(el=>el._wxStorm?.next);
+  expect(before).toBeTruthy();
+  await page.evaluate(()=>window.refreshWeatherUi({force:true}));
+  await expect(page.getByRole('button',{name:'Collapse sky'})).toBeVisible();
+  expect(await fx.evaluate(el=>el._wxStorm?.next)).toBe(before);
 });

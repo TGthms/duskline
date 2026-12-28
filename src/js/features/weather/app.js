@@ -2967,7 +2967,7 @@
     try { detailBack.focus({ preventScroll: true }); } catch (e) {}
   }
 
-  function renderCitySky(pack, cur, at = Date.now()) {
+  function citySkyOptions(pack, cur, at = Date.now()) {
     const c = pack.city;
     const zone = cityTimeZone(pack, c);
     const daily = pack.weather.daily || {};
@@ -2975,7 +2975,7 @@
     const hour = future ? wallHour(cur.time, zone) : localHourForPack(pack);
     const seed = Math.abs(Math.round((c.lat || 0) * 100) + Math.round((c.lon || 0) * 10));
     const solarDay = future ? (daily.time || []).indexOf(chartsApi.localDateKey(at, zone)) : dailyTodayIndex(daily, zone);
-    const skyOpts = {
+    return {
       live: !future && !pack.stored,
       at, hour, seed, night: isNightForPack(pack, future ? cur.time : undefined),
       sunrise: stampToMs(daily.sunrise?.[solarDay], zone),
@@ -2991,6 +2991,9 @@
       humidity: cur.relative_humidity_2m,
       visibility: cur.visibility
     };
+  }
+
+  function renderCitySky(pack, cur, at, skyOpts = citySkyOptions(pack, cur, at)) {
     // Gradient on shell; ornaments/rain only on sky layer (avoid double rain)
     applySky(detailEl, cur.weather_code, cur.time, Object.assign({}, skyOpts, { noOrnaments: true }));
     if (detailSky) {
@@ -3028,7 +3031,7 @@
     const previewAt = previousPreview ? previousPreview.dataset.at : sharedHour;
     const restorePreviewFocus = previousPreview && previousPreview.contains(document.activeElement)
       ? document.activeElement.dataset.previewControl : null;
-    const currentSky = renderCitySky(pack, cur);
+    const currentSky = citySkyOptions(pack, cur);
     detailHero.forecast = {reading:cur, options:currentSky};
     // Ensure back control is always interactive
     if (detailBack) {
@@ -3307,6 +3310,9 @@
     } else if (restorePreviewFocus || focused?.matches('.wx-preview-open')) {
       (detailMods.querySelector('.weather-hourly-open') || detailBack).focus({preventScroll:true});
     }
+    // A restored preview already painted its selected hour. Painting current
+    // conditions first would discard its layers and scheduled lightning.
+    if (!detailHero.querySelector('.wx-preview')) renderCitySky(pack, cur, currentSky.at, currentSky);
     if (sharedHour) {
       const slider = detailHero.querySelector('[data-preview-control="slider"]');
       if (slider) restoreFocus(slider);
