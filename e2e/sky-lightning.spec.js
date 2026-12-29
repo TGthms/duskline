@@ -11,7 +11,9 @@ test('storm sky varies exposures and stops when covered or motion is reduced', a
   await page.goto('/?lat=48.85&lon=2.35&name=Paris&country=France&country_code=FR&tz=Europe%2FParis');
   const hourly = page.locator('.weather-hourly-item').first();
   await expect(hourly).toBeVisible();
-  await page.clock.install({ time: new Date('2026-10-06T12:00:00Z') });
+  // Keep browser automation latency out of the intervals between flashes.
+  await page.clock.install({ time: new Date('2026-10-06T11:59:00Z') });
+  await page.clock.pauseAt(new Date('2026-10-06T12:00:00Z'));
 
   const sky = page.locator('#weatherDetailSky');
   const lightning = page.locator('#weatherDetailFx .wx-lightning');
@@ -66,6 +68,7 @@ test('storm sky varies exposures and stops when covered or motion is reduced', a
   await expect(bolt.locator('.wx-bolt-fork').first()).toBeAttached();
 
   await hourly.click();
+  await page.clock.runFor(500);
   const close = page.locator('#weatherSheetClose');
   await expect(close).toBeVisible();
   await expect(bolt).toHaveCount(0);
@@ -74,6 +77,7 @@ test('storm sky varies exposures and stops when covered or motion is reduced', a
   expect(await events()).toHaveLength(2);
 
   await close.click();
+  await page.clock.runFor(500);
   await expect(close).toBeHidden();
   await page.clock.runFor(7100);
   expect(await events()).toEqual([5, 7, 5]);
