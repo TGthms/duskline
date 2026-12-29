@@ -2277,10 +2277,9 @@ body.wx-page-canvas-light .weather-attribution {
   color: rgba(26, 51, 72, 0.62) !important;
 }
 
-/* Detail sky layers — Full motion */
+/* Let moving children composite independently of the stationary sky. */
 .weather-detail-sky {
   position: absolute; inset: 0; overflow: hidden; z-index: 0; pointer-events: none;
-  transform: translateZ(0);
 }
 /* The hero fades precipitation before the forecast cards. */
 .weather-detail-fx {
@@ -2293,6 +2292,8 @@ body.wx-page-canvas-light .weather-attribution {
   overflow: hidden;
   contain: layout style paint;
 }
+/* An empty mask can still allocate a backing store in WebKit. */
+.weather-detail-fx:empty { display:none; }
 .weather-detail-fx .wx-precip {
   position: absolute;
   inset: 0;
@@ -2300,8 +2301,6 @@ body.wx-page-canvas-light .weather-attribution {
 /* Keep the static mask's backing store within the fade, while the sky
    inside it uses the same dimensions and bleed as the original. */
 .weather-detail { container-type:size; }
-.weather-detail-sky:has(+ .weather-detail-fx[data-static-fade]),
-.weather-detail-sky.wx-precip-veil { transform:none; }
 .wx-precip-band {
   position:absolute;
   inset:0;

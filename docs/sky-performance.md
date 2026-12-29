@@ -63,3 +63,18 @@ In a local Playwright WebKit 2336 run with iPhone 13 emulation, heavy precipitat
 | Heavy snow | 132.7 MB | 105.4 MB |
 
 The fade used 8.6 MB instead of 23.7 MB and a separate 12.2 MB sky backing was no longer present. These estimates depend on engine, viewport and scale. Measure power, thermal behavior and delivered frame cadence on a physical device separately.
+
+## Dry sky compositing
+
+After switching from rain to a dry hour, inspect the stationary sky and the empty precipitation host. A forced 3D transform on the sky can keep a full-screen backing store allocated. A mask on the empty precipitation host can also allocate a surface. Check the mask returns for reduced-motion rain and the stationary fade returns for full-motion rain.
+
+The following are local WebKit 2336 detail subtree estimates at 390 × 844 and DPR 3. Each scene settled for 1.3 seconds before a 1.8-second sample. The clear night used Paris coordinates at 2026-10-06 21:00 UTC so the star accents were active.
+
+| Scene | Before (`0682612`) | Automatic sky compositing and hidden empty mask |
+| --- | ---: | ---: |
+| Clear day | 88.7 MB | 71.1 MB |
+| Partly cloudy day | 130.5 MB | 112.6 MB |
+| Fog | 118.6 MB | 100.3 MB |
+| Clear night | 102.8 MB | 84.9 MB |
+
+Paint counts remained stable during these samples. The median animation callback interval was 16 ms in both runs. Check the layer tree alongside the callback interval, since callbacks alone cannot confirm compositor frame delivery.

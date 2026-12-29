@@ -102,9 +102,14 @@ test('wet hours reuse the veil and keep its visible layers synchronized @core', 
     paint(0);
     const cleared = !fx.hasAttribute('data-static-fade') && !document.querySelector('.wx-precip-band, .wx-precip-veil');
 
-    return { geometry, rainbowAppeared, reused, updatedRain, updatedSnow, reduced, restored, cleared };
+    const dry = { transform: getComputedStyle(sky).transform, particleBoxes: fx.getClientRects().length };
+    paint(65);
+    const resumed = fx.querySelector('.wx-rain').getBoundingClientRect().width > 0;
+    return { geometry, rainbowAppeared, reused, updatedRain, updatedSnow, reduced, restored, cleared, dry, resumed };
   });
   expect(result).toMatchObject({ rainbowAppeared: true, reused: true, reduced: true, restored: true, cleared: true });
+  expect(result.dry).toEqual({ transform: 'none', particleBoxes: 0 });
+  expect(result.resumed).toBe(true);
   expect(result.geometry.veil).toEqual(result.geometry.sky);
   expect(result.geometry.band).toMatchObject({ top: 75, bottom: 380 });
   expect(result.updatedRain).toMatchObject({ light: 'night', intensity: 'heavy', changed: true, rainbow: false });
