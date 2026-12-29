@@ -209,12 +209,25 @@ test('expanded precipitation covers both crosswinds through rotation without res
         return animations.map(animation => {
           const plane = animation.effect.target;
           const sway = plane.getAnimations().find(a => a.animationName === 'wxSway');
-          const drift = sway ? parseFloat(sway.effect.getKeyframes()[1].translate) : 0;
-          return plane.getAnimations().includes(animation) && overhang > 40 &&
-            (plane.offsetWidth - host.clientWidth) / 2 >= overhang + drift;
+          // Sample the rendered midpoint. Keyframe text can still contain var() or calc().
+          let drift = 0;
+          if (sway) {
+            const { delay, duration } = sway.effect.getTiming();
+            sway.pause();
+            sway.currentTime = delay + duration * 1.5;
+            drift = Math.abs(parseFloat(getComputedStyle(plane).translate));
+          }
+          return { running: plane.getAnimations().includes(animation), overhang, drift,
+            margin: (plane.offsetWidth - host.clientWidth) / 2 };
         });
       }, falls);
-      expect(coverage).toEqual(code === 65 ? [true, true, true] : [true, true]);
+      expect(coverage).toHaveLength(code === 65 ? 3 : 2);
+      for (const { running, overhang, drift, margin } of coverage) {
+        expect(running).toBe(true);
+        expect(overhang).toBeGreaterThan(40);
+        if (code === 75) expect(drift).toBeGreaterThanOrEqual(4);
+        expect(margin).toBeGreaterThanOrEqual(overhang + drift);
+      }
     }
     await falls.dispose();
   }
