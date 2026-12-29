@@ -295,6 +295,7 @@
   let autoRefreshTimer = null;
   let searchTimer = 0;
   let openCity = null;
+  let detailHourlyMetric = 'temperature_2m';
   let weatherMode = null;
   let bootPending = true;
   let weatherModeExplicit = false;
@@ -3002,6 +3003,34 @@
     return skyOpts;
   }
 
+  const hourlyMetrics = {
+    temperature_2m: { key: 'settings.temperature', label: 'Temperature', icon: 'thermometer' },
+    apparent_temperature: { key: 'weather.feelsLike', label: 'Feels like', icon: 'thermometer' },
+    wind_speed_10m: { key: 'weather.wind', label: 'Wind', icon: 'wind' },
+    precipitation_probability: { key: 'weather.chanceOfPrecipitation', label: 'Chance of precipitation', icon: 'umbrella' }
+  };
+
+  function hourlyMetricLabel(field) {
+    const { key, label } = hourlyMetrics[field];
+    return t(key, label);
+  }
+
+  function detailHourValues(pack, index, stamp, now, field, metricLabel) {
+    const reading = W.planning.reading(pack, index, stamp, now);
+    const pop = reading.probability;
+    const chance = Number.isFinite(pop) ? Math.round(pop) + '%' : '—';
+    if (field === 'temperature_2m') {
+      const value = fmtTemp(reading.temperature);
+      return { reading, value, secondary: pop === 0 ? '' : chance,
+        detail: [value, chance === '—' ? '' : chance].filter(Boolean).join(', ') };
+    }
+    const raw = (reading.live ? pack.weather.current[field] : null) ?? pack.weather.hourly[field]?.[index];
+    const format = field === 'wind_speed_10m' ? fmtWind : fmtTemp;
+    const value = field === 'precipitation_probability' ? chance : Number.isFinite(raw) ? format(raw) : '—';
+    return { reading, value, secondary: '', detail: metricLabel + ' ' +
+      (value === '—' ? t('weather.unavailable', 'Unavailable') : value) };
+  }
+
   function openDetail(pack, entryControl = document.activeElement, sharedHour) {
     if (!detailEl || !pack || !pack.weather) return;
     if (navigationApi) navigationApi.detail(pack.city);
@@ -3207,10 +3236,11 @@
     mods.push(modHtml('sun', sunTitle, '', sunViz, true, true));
 
     // Hourly strip — Open-Meteo stamps are city wall-clock; do not Date.parse as the viewer zone.
-    let hourlyHtml = '<div class="weather-hourly">';
     const times = hourly.time || [];
     const stripTz = cityTimeZone(pack, c);
     const nowMs = Date.now();
+    const metricLabel = hourlyMetricLabel(detailHourlyMetric);
+    let hourlyHtml = `<div class="weather-hourly" data-hourly-now="${nowMs}" data-hourly-metric="${detailHourlyMetric}">`;
     const firstHour = hourlyStartIndex(times, stripTz, nowMs);
     const start = firstHour < 0 ? times.length : firstHour;
     let canPreview = false;
@@ -3231,15 +3261,15 @@
       }
       const stamp = stampToMs(times[i], stripTz);
       if (!canPreview && !pack.stored) canPreview = W.explore.hasPreviewHour(hourly, i, stamp, currentSky.at);
-      const {live, code, temperature, probability: pop} = W.planning.reading(pack, i, stamp, nowMs);
+      const {reading: {live, code}, value, secondary, detail} =
+        detailHourValues(pack, i, stamp, nowMs, detailHourlyMetric, metricLabel);
       const nowLabel = t('weather.now', 'Now');
-      const hourLabel = [live ? nowLabel : formatClock(times[i], stripTz), condLabel(code),
-        fmtTemp(temperature), pop == null ? '' : Math.round(pop) + '%'].filter(Boolean).join(', ');
-      hourlyHtml += `<button type="button" class="weather-hourly-item" data-hour-index="${i}" data-hour-at="${stamp}" aria-label="${escapeHtml(hourLabel)}">
+      const hourLabel = [live ? nowLabel : formatClock(times[i], stripTz), condLabel(code)].filter(Boolean).join(', ');
+      hourlyHtml += `<button type="button" class="weather-hourly-item" data-hour-index="${i}" data-hour-at="${stamp}" data-hour-label="${escapeHtml(hourLabel)}" aria-label="${escapeHtml(hourLabel + ', ' + detail)}">
         <div>${escapeHtml(live ? nowLabel : lab)}</div>
         <div class="ic">${condIcon(code, isNightForPack(pack, live ? undefined : times[i]))}</div>
-        <div class="t">${fmtTemp(temperature)}</div>
-        <div class="p">${pop == null ? '—' : pop === 0 ? '' : Math.round(pop) + '%'}</div>
+        <div class="t" dir="auto">${escapeHtml(value)}</div>
+        <div class="p">${escapeHtml(secondary)}</div>
       </button>`;
     }
     hourlyHtml += '</div>';
@@ -3251,7 +3281,14 @@
     const hourlyTitle = t('weather.hourly', 'Hourly Forecast');
     const preview = canPreview
       ? `<button type="button" class="wx-preview-open" aria-expanded="false">${escapeHtml(t('weather.skyPreview'))}</button>` : '';
-    mods.push(`<div class="weather-mod weather-mod-wide weather-mod-hourly" data-sheet="conditions"><div class="wx-hour-heading"><button type="button" class="weather-mod-label weather-hourly-open" aria-label="${escapeHtml(hourlyTitle)}">${modLabelIcon('conditions')}<span>${escapeHtml(hourlyTitle)}</span></button>${preview}</div>${hourlyHtml}</div>`);
+    const metricControl = start < times.length ? `<span class="wx-hour-metric">
+      <span class="wx-hour-metric-icon">${weatherIcon(hourlyMetrics[detailHourlyMetric].icon)}</span>
+      <span class="wx-hour-metric-label" aria-hidden="true">${escapeHtml(metricLabel)}</span>
+      ${weatherIcon('chevron-down', 'wx-hour-metric-chevron')}
+      <select aria-label="${escapeHtml(hourlyTitle)}" title="${escapeHtml(metricLabel)}">
+        ${Object.keys(hourlyMetrics).map(field => `<option value="${field}"${field === detailHourlyMetric ? ' selected' : ''}>${escapeHtml(hourlyMetricLabel(field))}</option>`).join('')}
+      </select></span>` : '';
+    mods.push(`<div class="weather-mod weather-mod-wide weather-mod-hourly" data-sheet="conditions"><div class="wx-hour-heading"><button type="button" class="weather-mod-label weather-hourly-open" aria-label="${escapeHtml(hourlyTitle)}">${modLabelIcon('conditions')}<span>${escapeHtml(hourlyTitle)}</span></button><div class="wx-hour-actions">${preview}${metricControl}</div></div>${hourlyHtml}</div>`);
 
     const dailyOpts = {
       currentTemp: cur && cur.temperature_2m != null ? cur.temperature_2m : null,
@@ -3328,6 +3365,9 @@
       const target = Array.from(detailMods.querySelectorAll('button')).find(button =>
         button.dataset[focusKey] === focused.dataset[focusKey]);
       target?.focus({preventScroll:true});
+    } else if (focused?.matches('.wx-hour-metric select, .weather-hourly-open')) {
+      (detailMods.querySelector(focused.matches('select') ? '.wx-hour-metric select' : '.weather-hourly-open') ||
+        detailMods.querySelector('.weather-hourly-open'))?.focus({preventScroll:true});
     } else if (focused?.matches('.weather-detail-attrib a')) {
       detailMods.querySelector('.weather-detail-attrib a')?.focus({preventScroll:true});
     }
@@ -5260,8 +5300,32 @@
     detailMods.addEventListener('pointerdown', function (e) {
       sheetPtr = { x: e.clientX, y: e.clientY };
     });
+    detailMods.addEventListener('change', function (e) {
+      const select = e.target.closest('.wx-hour-metric select');
+      if (!select || !openCity?.weather) return;
+      const field = select.value;
+      const metricLabel = hourlyMetricLabel(field);
+      const control = select.closest('.wx-hour-metric');
+      const strip = select.closest('.weather-mod-hourly').querySelector('.weather-hourly');
+      const scrollLeft = strip.scrollLeft;
+      detailHourlyMetric = field;
+      select.title = metricLabel;
+      control.querySelector('.wx-hour-metric-icon').innerHTML = weatherIcon(hourlyMetrics[field].icon);
+      control.querySelector('.wx-hour-metric-label').textContent = metricLabel;
+      strip.dataset.hourlyMetric = field;
+      // Keep the hour buttons in place for chart focus and active Sky preview frames.
+      for (const hour of strip.querySelectorAll('[data-hour-index]')) {
+        const {hourIndex, hourAt, hourLabel} = hour.dataset;
+        const {value, secondary, detail} = detailHourValues(openCity, Number(hourIndex), Number(hourAt),
+          Number(strip.dataset.hourlyNow), field, metricLabel);
+        hour.querySelector('.t').textContent = value;
+        hour.querySelector('.p').textContent = secondary;
+        hour.setAttribute('aria-label', hourLabel + ', ' + detail);
+      }
+      strip.scrollLeft = scrollLeft;
+    });
     detailMods.addEventListener('click', function (e) {
-      if (e.target.closest('.wx-preview-open')) return;
+      if (e.target.closest('.wx-preview-open, .wx-hour-metric')) return;
       const day = e.target && e.target.closest ? e.target.closest('[data-day-date]') : null;
       if (day && detailMods.contains(day) && openCity) {
         e.preventDefault();

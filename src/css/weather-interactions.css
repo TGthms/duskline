@@ -391,3 +391,74 @@ html[data-motion-effective="off"] .weather-page * { transition:none !important; 
 .weather-detail:has(.wx-preview[data-sky-focus]) .weather-detail-hero::before {
   background:radial-gradient(ellipse min(58vw,350px) 54% at 50% 48%,#0b20476e,transparent);
 }
+
+.wx-hour-heading .weather-hourly-open {
+  flex-shrink:1;
+  min-inline-size:0;
+  text-align:start;
+  overflow-wrap:anywhere;
+}
+.wx-hour-actions {
+  display:flex;
+  align-items:center;
+  gap:4px;
+  min-inline-size:0;
+}
+.wx-hour-metric {
+  position:relative;
+  display:inline-flex;
+  align-items:center;
+  justify-content:center;
+  gap:4px;
+  box-sizing:border-box;
+  min-inline-size:44px;
+  min-block-size:44px;
+  padding-inline:8px;
+  flex:none;
+  border-radius:12px;
+  color:var(--wx-mod-ink);
+  background:#91bdeb26;
+}
+.wx-hour-metric:hover { background:#91bdeb40; }
+.wx-hour-metric:has(select:focus-visible) { outline:2px solid currentColor; outline-offset:1px; }
+.wx-hour-metric-icon, .wx-hour-metric-chevron { display:block; flex:none; }
+.wx-hour-metric-icon svg { display:block; inline-size:16px; block-size:16px; }
+.wx-hour-metric-chevron { inline-size:12px; block-size:12px; }
+.wx-hour-metric-label { display:none; }
+/* The thermometer alone cannot distinguish actual and apparent temperatures. */
+@media (max-width:639px) {
+  .wx-hour-metric:has(option[value="apparent_temperature"]:checked) .wx-hour-metric-icon {
+    display:none;
+  }
+  .wx-hour-metric:has(option[value="apparent_temperature"]:checked) .wx-hour-metric-label {
+    display:block;
+    max-inline-size:clamp(58px,17vw,100px);
+    overflow-wrap:anywhere;
+    font-size:12px;
+    font-weight:600;
+  }
+}
+.wx-hour-metric select {
+  position:absolute;
+  inset:0;
+  inline-size:100%;
+  block-size:100%;
+  margin:0;
+  opacity:0;
+  cursor:pointer;
+}
+@media (min-width:640px) {
+  .wx-hour-metric-label {
+    display:block;
+    max-inline-size:20ch;
+    overflow:hidden;
+    text-overflow:ellipsis;
+    white-space:nowrap;
+    font-size:13px;
+    font-weight:600;
+  }
+}
+.weather-hourly[data-hourly-metric="wind_speed_10m"] .t {
+  font-size:14px;
+  white-space:nowrap;
+}
