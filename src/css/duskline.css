@@ -341,35 +341,35 @@ body.duskline #weatherError[hidden], body.duskline #weatherSuggest[hidden] { dis
 body.duskline .gallery-app-footer { background: var(--duskline-night); }
 /* Keep the established footer geometry. Duskline only supplies readable
    theme-aware ink; the footer remains part of the page flow. */
-body.page-tools.duskline:has(.weather-root) .gallery-app-footer { background-color: transparent !important; }
-body.page-tools.duskline:has(.weather-root) .gallery-app-footer .gallery-app-footer-copy,
-body.page-tools.duskline:has(.weather-root) .gallery-app-footer .footer-legal-links a { color: rgba(234,243,255,.72) !important; }
+body.page-tools.duskline .gallery-app-footer { background-color: transparent !important; }
+body.page-tools.duskline .gallery-app-footer .gallery-app-footer-copy,
+body.page-tools.duskline .gallery-app-footer .footer-legal-links a { color: rgba(234,243,255,.72) !important; }
 body.duskline.weather-sky-light .gallery-app-footer .gallery-app-footer-copy,
 body.duskline.weather-sky-light .gallery-app-footer .footer-legal-links a { color: rgba(21,38,59,.66) !important; }
 /* Weather list canvas is atmospheric even in OS light — keep footer ink light. */
-body.page-tools.duskline.weather-sky-light:has(.weather-root) .gallery-app-footer {
+body.page-tools.duskline.weather-sky-light .gallery-app-footer {
   background-color: transparent !important;
   color: rgba(234,243,255,.78) !important;
   border-top-color: rgba(234,243,255,.16) !important;
 }
-body.page-tools.duskline.weather-sky-light:has(.weather-root) .gallery-app-footer .gallery-app-footer-copy,
-body.page-tools.duskline.weather-sky-light:has(.weather-root) .gallery-app-footer .footer-legal-links a { color: rgba(234,243,255,.72) !important; }
-body.page-tools.duskline.weather-sky-light:has(.weather-root) .gallery-app-footer .footer-legal-links { border-top-color: rgba(234,243,255,.16) !important; }
+body.page-tools.duskline.weather-sky-light .gallery-app-footer .gallery-app-footer-copy,
+body.page-tools.duskline.weather-sky-light .gallery-app-footer .footer-legal-links a { color: rgba(234,243,255,.72) !important; }
+body.page-tools.duskline.weather-sky-light .gallery-app-footer .footer-legal-links { border-top-color: rgba(234,243,255,.16) !important; }
 body.duskline #weatherRefresh,
 body.duskline #weatherDetailRefresh { appearance: none; -webkit-appearance: none; flex: 0 0 40px !important; width: 40px !important; min-width: 40px !important; height: 40px !important; min-height: 40px !important; padding: 0 !important; border-radius: 50% !important; }
 body.duskline #weatherRefresh svg,
 body.duskline #weatherDetailRefresh svg { width: 17px; height: 17px; stroke-width: 1.8; }
-body.page-tools.duskline.weather-sky-light:has(.weather-root) .gallery-app-footer { color: rgba(234,243,255,.78) !important; background-color: transparent !important; }
-body.page-tools.duskline.weather-sky-light:has(.weather-root) .gallery-app-footer-copy,
-body.page-tools.duskline.weather-sky-light:has(.weather-root) .footer-legal-links a { color: rgba(234,243,255,.72) !important; }
-body.page-tools.duskline.wx-page-canvas-light:has(.weather-root) .gallery-app-footer {
+body.page-tools.duskline.weather-sky-light .gallery-app-footer { color: rgba(234,243,255,.78) !important; background-color: transparent !important; }
+body.page-tools.duskline.weather-sky-light .gallery-app-footer-copy,
+body.page-tools.duskline.weather-sky-light .footer-legal-links a { color: rgba(234,243,255,.72) !important; }
+body.page-tools.duskline.wx-page-canvas-light .gallery-app-footer {
   color: #1a3348 !important;
   border-top-color: rgba(26, 51, 72, 0.18) !important;
 }
-body.page-tools.duskline.wx-page-canvas-light:has(.weather-root) .gallery-app-footer-copy,
-body.page-tools.duskline.wx-page-canvas-light:has(.weather-root) .footer-legal-links a,
-body.page-tools.duskline.wx-page-canvas-light:has(.weather-root) .gallery-app-footer .gallery-app-footer-copy,
-body.page-tools.duskline.wx-page-canvas-light:has(.weather-root) .gallery-app-footer .footer-legal-links a {
+body.page-tools.duskline.wx-page-canvas-light .gallery-app-footer-copy,
+body.page-tools.duskline.wx-page-canvas-light .footer-legal-links a,
+body.page-tools.duskline.wx-page-canvas-light .gallery-app-footer .gallery-app-footer-copy,
+body.page-tools.duskline.wx-page-canvas-light .gallery-app-footer .footer-legal-links a {
   color: #1a3348 !important;
 }
 body.duskline.wx-page-canvas-light .weather-attribution {

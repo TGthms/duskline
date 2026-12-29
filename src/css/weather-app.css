@@ -1116,10 +1116,10 @@ html[data-motion-effective="off"] .weather-daily-row:active { transform: none; }
 }
 
 /* Weather page dark canvas so glass tiles read well */
-body.page-tools:has(.weather-root) {
+body.page-tools.duskline {
   background: #07101c;
 }
-body.page-tools:has(.weather-root) .gallery-app-footer {
+body.page-tools.duskline .gallery-app-footer {
   position: relative;
   z-index: 2;
   background: transparent;
@@ -2046,13 +2046,13 @@ html[data-motion-effective="off"] .weather-load-orb {
 }
 
 /* ── Weather page sky canvas (list) ── */
-body.page-tools:has(.weather-root) {
+body.page-tools.duskline {
   background: #0a1628;
 }
-html[data-theme="minimal"] body.page-tools:has(.weather-root) {
+html[data-theme="minimal"] body.page-tools.duskline {
   background: #e9f2fb;
 }
-body.page-tools:has(.weather-root) #main {
+body.page-tools.duskline #main {
   position: relative;
   /* no isolation — weather-detail is fixed and must stack above the app bar */
 }
@@ -2231,46 +2231,46 @@ html[data-motion-effective="off"] .weather-page-sky {
   z-index: 1;
 }
 /* Do NOT touch .gallery-app-bar here — it must stay position:fixed */
-body.page-tools:has(.weather-root) .gallery-app-bar {
+body.page-tools.duskline .gallery-app-bar {
   background: color-mix(in srgb, #07101c 55%, transparent);
   backdrop-filter: blur(16px) saturate(140%);
   -webkit-backdrop-filter: blur(16px) saturate(140%);
 }
-body.page-tools:has(.weather-root) .gallery-app-footer {
+body.page-tools.duskline .gallery-app-footer {
   position: relative;
   z-index: 2; /* above fixed weather-page-sky */
   background: transparent;
   border-top-color: rgba(255,255,255,.12);
   color: rgba(255,255,255,.75);
 }
-body.page-tools:has(.weather-root) .gallery-app-footer a {
+body.page-tools.duskline .gallery-app-footer a {
   color: rgba(255,255,255,.88);
 }
-body.page-tools:has(.weather-root) .gallery-app-footer .gallery-app-footer-copy,
-body.page-tools:has(.weather-root) .gallery-app-footer .footer-legal-links a {
+body.page-tools.duskline .gallery-app-footer .gallery-app-footer-copy,
+body.page-tools.duskline .gallery-app-footer .footer-legal-links a {
   color: rgba(255,255,255,.55);
 }
-body.page-tools:has(.weather-root) .gallery-app-footer .footer-legal-links {
+body.page-tools.duskline .gallery-app-footer .footer-legal-links {
   border-top-color: rgba(255,255,255,.12);
 }
-body.weather-sky-light.page-tools:has(.weather-root) .gallery-app-footer {
+body.weather-sky-light.page-tools.duskline .gallery-app-footer {
   color: rgba(234, 243, 255, 0.75);
   border-top-color: rgba(255,255,255,.12);
 }
-body.weather-sky-light.page-tools:has(.weather-root) .gallery-app-footer a {
+body.weather-sky-light.page-tools.duskline .gallery-app-footer a {
   color: rgba(234, 243, 255, 0.88);
 }
-body.weather-sky-light.page-tools:has(.weather-root) .gallery-app-footer .gallery-app-footer-copy,
-body.weather-sky-light.page-tools:has(.weather-root) .gallery-app-footer .footer-legal-links a {
+body.weather-sky-light.page-tools.duskline .gallery-app-footer .gallery-app-footer-copy,
+body.weather-sky-light.page-tools.duskline .gallery-app-footer .footer-legal-links a {
   color: rgba(234, 243, 255, 0.62);
 }
-body.wx-page-canvas-light.page-tools:has(.weather-root) .gallery-app-footer {
+body.wx-page-canvas-light.page-tools.duskline .gallery-app-footer {
   color: #1a3348 !important;
   border-top-color: rgba(26, 51, 72, 0.16) !important;
 }
-body.wx-page-canvas-light.page-tools:has(.weather-root) .gallery-app-footer a,
-body.wx-page-canvas-light.page-tools:has(.weather-root) .gallery-app-footer .gallery-app-footer-copy,
-body.wx-page-canvas-light.page-tools:has(.weather-root) .gallery-app-footer .footer-legal-links a {
+body.wx-page-canvas-light.page-tools.duskline .gallery-app-footer a,
+body.wx-page-canvas-light.page-tools.duskline .gallery-app-footer .gallery-app-footer-copy,
+body.wx-page-canvas-light.page-tools.duskline .gallery-app-footer .footer-legal-links a {
   color: #1a3348 !important;
 }
 body.wx-page-canvas-light .weather-attribution {
@@ -3278,15 +3278,15 @@ body.weather-detail-open {
 }
 /* Sheet is a modal over city detail — hero/title must not steal taps
    (children with pointer-events:auto otherwise punch through a none parent). */
-html:has(#weatherSheet.open) .weather-detail.open,
-html:has(#weatherSheet.open) .weather-detail.open * {
+html.wx-sheet-open #weatherDetail.open,
+html.wx-sheet-open #weatherDetail.open * {
   pointer-events: none !important;
 }
-html:has(#weatherSheet.open) .weather-sheet.open,
-html:has(#weatherSheet.open) .weather-sheet-panel,
-html:has(#weatherSheet.open) .weather-sheet-close,
-html:has(#weatherSheet.open) .wx-sheet-dragzone,
-html:has(#weatherSheet.open) .wx-sheet-surface {
+html.wx-sheet-open #weatherSheet.open,
+html.wx-sheet-open #weatherSheet.open .weather-sheet-panel,
+html.wx-sheet-open #weatherSheet.open .weather-sheet-close,
+html.wx-sheet-open #weatherSheet.open .wx-sheet-dragzone,
+html.wx-sheet-open #weatherSheet.open .wx-sheet-surface {
   pointer-events: auto !important;
 }
 /* Phones: freeze covered sky FX while a sheet is up (compositor still otherwise). */
@@ -3742,17 +3742,17 @@ body.weather-sky-light .weather-detail.wx-mods-light .loader {
   --color-2: #16344f;
 }
 /* Page sky: animate only when Full motion; otherwise static wash */
-html[data-motion-effective="reduced"] body.page-tools:has(.weather-root) .weather-page-sky,
-html[data-motion-effective="off"] body.page-tools:has(.weather-root) .weather-page-sky {
+html[data-motion-effective="reduced"] body.page-tools.duskline .weather-page-sky,
+html[data-motion-effective="off"] body.page-tools.duskline .weather-page-sky {
   animation: none !important;
   filter: none !important;
 }
-html[data-motion-effective="reduced"] body.page-tools:has(.weather-root) .weather-page-sky::before,
-html[data-motion-effective="off"] body.page-tools:has(.weather-root) .weather-page-sky::before,
-html[data-motion-effective="reduced"] body.page-tools:has(.weather-root) .weather-page-sky::after,
-html[data-motion-effective="off"] body.page-tools:has(.weather-root) .weather-page-sky::after,
-html[data-motion-effective="reduced"] body.page-tools:has(.weather-root) .wx-page-live *,
-html[data-motion-effective="off"] body.page-tools:has(.weather-root) .wx-page-live * {
+html[data-motion-effective="reduced"] body.page-tools.duskline .weather-page-sky::before,
+html[data-motion-effective="off"] body.page-tools.duskline .weather-page-sky::before,
+html[data-motion-effective="reduced"] body.page-tools.duskline .weather-page-sky::after,
+html[data-motion-effective="off"] body.page-tools.duskline .weather-page-sky::after,
+html[data-motion-effective="reduced"] body.page-tools.duskline .wx-page-live *,
+html[data-motion-effective="off"] body.page-tools.duskline .wx-page-live * {
   animation: none !important;
   will-change: auto !important;
   transform: none !important;
@@ -4612,47 +4612,47 @@ body.weather-sky-light .weather-greeting-place:focus-visible { color: #16344f; }
    City detail (#weatherDetail / .weather-detail-sky) keeps full animated FX.
    ═══════════════════════════════════════════════════════════════════ */
 /* Page canvas: still gradient + one slow cloud. No hue-filter / blob stack. */
-body.page-tools:has(.weather-root) .weather-page-sky,
-body.page-tools:has(.weather-root) .weather-page-sky::before,
-body.page-tools:has(.weather-root) .weather-page-sky::after,
-body.page-tools:has(.weather-root) .weather-page-sky .wx-page-glow {
+body.page-tools.duskline .weather-page-sky,
+body.page-tools.duskline .weather-page-sky::before,
+body.page-tools.duskline .weather-page-sky::after,
+body.page-tools.duskline .weather-page-sky .wx-page-glow {
   animation: none !important;
   will-change: auto !important;
 }
-body.page-tools:has(.weather-root) .weather-page-sky::before,
-body.page-tools:has(.weather-root) .weather-page-sky::after {
+body.page-tools.duskline .weather-page-sky::before,
+body.page-tools.duskline .weather-page-sky::after {
   transform: none !important;
 }
 /* City list cards — static gradients, no particle rain/snow/lightning */
-body.page-tools:has(.weather-root) .weather-row,
-body.page-tools:has(.weather-root) .weather-row.wx-sky--row,
-body.page-tools:has(.weather-root) .weather-row .wx-ornament,
-body.page-tools:has(.weather-root) .weather-row .wx-cloud,
-body.page-tools:has(.weather-root) .weather-row .wx-sun,
-body.page-tools:has(.weather-root) .weather-row .wx-moon,
-body.page-tools:has(.weather-root) .weather-row .wx-stars {
+body.page-tools.duskline .weather-row,
+body.page-tools.duskline .weather-row.wx-sky--row,
+body.page-tools.duskline .weather-row .wx-ornament,
+body.page-tools.duskline .weather-row .wx-cloud,
+body.page-tools.duskline .weather-row .wx-sun,
+body.page-tools.duskline .weather-row .wx-moon,
+body.page-tools.duskline .weather-row .wx-stars {
   animation: none !important;
   will-change: auto !important;
 }
-body.page-tools:has(.weather-root) .weather-row .wx-rain,
-body.page-tools:has(.weather-root) .weather-row .wx-snow,
-body.page-tools:has(.weather-root) .weather-row .wx-snow-haze,
-body.page-tools:has(.weather-root) .weather-row .wx-fog,
-body.page-tools:has(.weather-root) .weather-row .wx-lightning {
+body.page-tools.duskline .weather-row .wx-rain,
+body.page-tools.duskline .weather-row .wx-snow,
+body.page-tools.duskline .weather-row .wx-snow-haze,
+body.page-tools.duskline .weather-row .wx-fog,
+body.page-tools.duskline .weather-row .wx-lightning {
   opacity: 0 !important;
   display: none !important;
   animation: none !important;
 }
-html:not([data-motion-effective="off"]) body.page-tools:has(.weather-root) .weather-detail .wx-rain,
-html:not([data-motion-effective="off"]) body.page-tools:has(.weather-root) .weather-detail-sky .wx-rain,
-html:not([data-motion-effective="off"]) body.page-tools:has(.weather-root) .weather-detail .wx-snow,
-html:not([data-motion-effective="off"]) body.page-tools:has(.weather-root) .weather-detail-sky .wx-snow,
-html:not([data-motion-effective="off"]) body.page-tools:has(.weather-root) .weather-detail .wx-snow-haze,
-html:not([data-motion-effective="off"]) body.page-tools:has(.weather-root) .weather-detail-sky .wx-snow-haze,
-html:not([data-motion-effective="off"]) body.page-tools:has(.weather-root) .weather-detail .wx-fog,
-html:not([data-motion-effective="off"]) body.page-tools:has(.weather-root) .weather-detail-sky .wx-fog,
-html:not([data-motion-effective="off"]) body.page-tools:has(.weather-root) .weather-detail .wx-lightning,
-html:not([data-motion-effective="off"]) body.page-tools:has(.weather-root) .weather-detail-sky .wx-lightning {
+html:not([data-motion-effective="off"]) body.page-tools.duskline .weather-detail .wx-rain,
+html:not([data-motion-effective="off"]) body.page-tools.duskline .weather-detail-sky .wx-rain,
+html:not([data-motion-effective="off"]) body.page-tools.duskline .weather-detail .wx-snow,
+html:not([data-motion-effective="off"]) body.page-tools.duskline .weather-detail-sky .wx-snow,
+html:not([data-motion-effective="off"]) body.page-tools.duskline .weather-detail .wx-snow-haze,
+html:not([data-motion-effective="off"]) body.page-tools.duskline .weather-detail-sky .wx-snow-haze,
+html:not([data-motion-effective="off"]) body.page-tools.duskline .weather-detail .wx-fog,
+html:not([data-motion-effective="off"]) body.page-tools.duskline .weather-detail-sky .wx-fog,
+html:not([data-motion-effective="off"]) body.page-tools.duskline .weather-detail .wx-lightning,
+html:not([data-motion-effective="off"]) body.page-tools.duskline .weather-detail-sky .wx-lightning {
   display: block;
 }
 
