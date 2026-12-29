@@ -69,7 +69,8 @@ async function browserSample(page, durationMs, steps, recordFrames) {
     let previousFrame;
     let inputs = 0;
     const start = performance.now();
-    const end = start + durationMs;
+    // Include release, URL synchronization and the final card transition.
+    const end = start + durationMs + (steps.length ? 400 : 0);
 
     function frame(time) {
       if (previousFrame !== undefined) intervals.push(time - previousFrame);
@@ -82,6 +83,7 @@ async function browserSample(page, durationMs, steps, recordFrames) {
       slider.value = String(steps[inputs % steps.length]);
       slider.dispatchEvent(new Event('input', { bubbles: true }));
       inputs += 1;
+      if (inputs === totalInputs) slider.dispatchEvent(new Event('change', { bubbles: true }));
       schedule();
     }
 

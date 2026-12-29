@@ -25,7 +25,7 @@ The benchmark opens the actual Paris detail at a fixed night-time date with full
 | `heavy-rain-preview-idle` | A heavy rain forecast with active precipitation layers. |
 | `heavy-snow-preview-idle` | A heavy snow forecast with active precipitation layers. |
 | `clear-night-preview-idle` | A clear-night forecast hour selected through the real preview slider and left idle. |
-| `mixed-forecast-preview-scrub` | The preview slider receives a new hour every 100 ms through its normal input handler. It cycles through rain, heavier rain, snow, heavier snow, two clear-night hours and a clear-day hour. |
+| `mixed-forecast-preview-scrub` | The preview slider receives a new hour every 100 ms through its normal input handler. It cycles through rain, heavier rain, snow, heavier snow, two clear-night hours and a clear-day hour. The last input commits the selection with a change event. The measurement includes an extra 400 ms for the final transition. |
 
 Each repeat creates a fresh browser context. A 1.8-second warmup lets the sky and view transitions finish before sampling. The scrub preflight visits and checks the expected sky mode for every hour to warm the rendering path. Inputs are scheduled inside the page to keep browser automation round trips outside the scrub workload. This exercises the slider's application behavior after input delivery. Use actual gestures on a device to assess touch handling.
 
@@ -35,3 +35,18 @@ Each repeat creates a fresh browser context. A 1.8-second warmup lets the sky an
 - **`cadence`** samples browser `requestAnimationFrame` intervals in a separate window with the same workload. It reports the number of intervals, median, 95th percentile, maximum and count above 25 ms. The 25 ms threshold is a descriptive indicator for a roughly 60 Hz run. Compare repeated samples because operating system scheduling and background work can move individual intervals.
 
 The CDP counters cover the whole document. Opening the hourly sheet changes what the browser renders, so the covered and visible rows show the cost of each screen state. Frame callback intervals describe main-thread cadence. Compositor-only animations can continue with low task time, and steady callbacks do not establish that each image was presented. This benchmark does not quantify compositor or GPU cost, memory bandwidth, energy consumption or battery life. For those questions, collect rendering and energy traces on physical target hardware with the same scene, brightness, thermal state and power settings. Use Safari on physical iOS hardware for Safari-specific acceptance.
+
+## Sky Preview comparison
+
+On macOS arm64 with headless Chromium 151.0.7922.34, three samples per version used the same 30 inputs over three seconds plus the 400 ms release window. The comparison alternated versions in pairs, reversing the order in the middle pair. Both used the updated benchmark with the release event. Values below are medians except the gap count, which sums all three cadence samples.
+
+| Mixed forecast scrub | `a61ac6e` | Reused sky layers and settled card colors |
+| --- | ---: | ---: |
+| Main-thread task time | 550 ms | 244 ms |
+| Script time | 84 ms | 34 ms |
+| Style recalculations | 195 | 83 |
+| Layouts | 30 | 30 |
+| 95th percentile frame interval | 20 ms | 18 ms |
+| Intervals above 25 ms | 4 | 0 |
+
+Use these results as a local reference. If style time rises again, check whether changes inside the preview invalidate selectors on the entire document. The detail view and sheet already expose their state through classes.
