@@ -22,6 +22,8 @@ The benchmark opens the actual Paris detail at a fixed night-time date with full
 | --- | --- |
 | `visible-rain-detail` | Current rain visible during an idle window. |
 | `rain-detail-behind-hourly-sheet` | The same detail at the same scroll position with the real hourly sheet open. |
+| `heavy-rain-preview-idle` | A heavy rain forecast with active precipitation layers. |
+| `heavy-snow-preview-idle` | A heavy snow forecast with active precipitation layers. |
 | `clear-night-preview-idle` | A clear-night forecast hour selected through the real preview slider and left idle. |
 | `mixed-forecast-preview-scrub` | The preview slider receives a new hour every 100 ms through its normal input handler. It cycles through rain, heavier rain, snow, heavier snow, two clear-night hours and a clear-day hour. |
 

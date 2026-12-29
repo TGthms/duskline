@@ -212,6 +212,14 @@ async function run(browser, baseURL, durationMs, repeat) {
       await selectStep(page, hoursAhead);
       await expect(sky).toHaveClass(new RegExp(`wx-sky--${mode}\\b`));
     }
+    for (const [step, kind] of [[2,'rain'],[4,'snow']]) {
+      await selectStep(page, step);
+      const plane = page.locator('#weatherDetailFx .wx-' + kind).first();
+      await expect(plane).toBeVisible();
+      await expect(plane).toHaveCSS('animation-play-state', /^running(,\s*running)*$/);
+      await expect(plane).not.toHaveCSS('animation-name','none');
+      await measure('heavy-' + kind + '-preview-idle');
+    }
     await selectStep(page, 5);
     await expect(sky).toHaveClass(/wx-sky--night/);
     await measure('clear-night-preview-idle');
