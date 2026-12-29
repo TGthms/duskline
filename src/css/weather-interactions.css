@@ -458,7 +458,3 @@ html[data-motion-effective="off"] .weather-page * { transition:none !important; 
     font-weight:600;
   }
 }
-.weather-hourly[data-hourly-metric="wind_speed_10m"] .t {
-  font-size:14px;
-  white-space:nowrap;
-}

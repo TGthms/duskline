@@ -3027,7 +3027,9 @@
     const raw = (reading.live ? pack.weather.current[field] : null) ?? pack.weather.hourly[field]?.[index];
     const format = field === 'wind_speed_10m' ? fmtWind : fmtTemp;
     const value = field === 'precipitation_probability' ? chance : Number.isFinite(raw) ? format(raw) : '—';
-    return { reading, value, secondary: '', detail: metricLabel + ' ' +
+    // Long speeds must fit the same hour slots as degrees, including in RTL.
+    const [primary, secondary = ''] = field === 'wind_speed_10m' ? value.split(' ') : [value];
+    return { reading, value: primary, secondary, detail: metricLabel + ' ' +
       (value === '—' ? t('weather.unavailable', 'Unavailable') : value) };
   }
 
@@ -3240,7 +3242,7 @@
     const stripTz = cityTimeZone(pack, c);
     const nowMs = Date.now();
     const metricLabel = hourlyMetricLabel(detailHourlyMetric);
-    let hourlyHtml = `<div class="weather-hourly" data-hourly-now="${nowMs}" data-hourly-metric="${detailHourlyMetric}">`;
+    let hourlyHtml = `<div class="weather-hourly" data-hourly-now="${nowMs}">`;
     const firstHour = hourlyStartIndex(times, stripTz, nowMs);
     const start = firstHour < 0 ? times.length : firstHour;
     let canPreview = false;
@@ -5312,7 +5314,6 @@
       select.title = metricLabel;
       control.querySelector('.wx-hour-metric-icon').innerHTML = weatherIcon(hourlyMetrics[field].icon);
       control.querySelector('.wx-hour-metric-label').textContent = metricLabel;
-      strip.dataset.hourlyMetric = field;
       // Keep the hour buttons in place for chart focus and active Sky preview frames.
       for (const hour of strip.querySelectorAll('[data-hour-index]')) {
         const {hourIndex, hourAt, hourLabel} = hour.dataset;
