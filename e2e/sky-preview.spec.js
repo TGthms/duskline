@@ -7,10 +7,10 @@ const day = '2026-10-06';
 const times = [14, 15, 16].map(hour => `${day}T${hour}:00`);
 test.use({locale:'en-US', timezoneId:'America/Los_Angeles', reducedMotion:'no-preference'});
 
-async function mockShortForecast(page, daily, codes = [0, 0, 0]) {
+async function mockShortForecast(page, daily, codes = [0, 0, 0], isDay = 1) {
   const forecast = {
     timezone:'Europe/Paris',
-    current:{time:times[0], temperature_2m:20, weather_code:0, is_day:1},
+    current:{time:times[0], temperature_2m:20, weather_code:0, is_day:isDay},
     hourly:{time:times, temperature_2m:[20, 21, 20], weather_code:codes},
     daily
   };
@@ -24,6 +24,72 @@ async function mockShortForecast(page, daily, codes = [0, 0, 0]) {
 test.beforeEach(async ({page}) => {
   await page.clock.install({time:new Date('2026-10-06T12:00:00Z')});
   await visualWeather(page);
+});
+
+test('scrubbing reuses the city sky while updating night, daylight and the selected reading', async ({page}) => {
+  await page.goto(paris);
+  await page.locator('.wx-preview-open').click();
+  const preview = page.locator('.wx-preview');
+  const slider = preview.getByRole('slider');
+  const sky = page.locator('#weatherDetailSky');
+  const field = await sky.locator('.wx-stars canvas').elementHandle();
+  const move = index => slider.evaluate((el, i) => {
+    el.value = String(i);
+    el.dispatchEvent(new Event('input', {bubbles:true}));
+  }, index);
+  await move(6);
+  await expect(sky).toHaveAttribute('data-light', 'night');
+  await expect(sky.locator('.wx-stars canvas')).toHaveAttribute('data-seed', /\d+/);
+  await move(7);
+  await expect(preview).toHaveAttribute('data-at', String(Date.parse('2026-10-06T19:00Z')));
+  await expect(slider).toHaveAttribute('aria-valuetext', /9:00 PM/);
+  await move(0);
+  await expect(sky).toHaveAttribute('data-light', 'day');
+  await expect(preview).toHaveAttribute('data-at', 'now');
+  expect(await sky.evaluate((el, original) => el.querySelector('.wx-stars canvas') === original, field)).toBe(true);
+  await field.dispose();
+});
+
+test('Now follows sunset across a preview reopen when the provider omits daylight', async ({page}) => {
+  await mockShortForecast(page, {time:[day], sunrise:[day+'T07:00'], sunset:[day+'T14:01']}, [0,0,0], null);
+  await page.goto(paris);
+  const sky = page.locator('#weatherDetailSky');
+  await page.locator('.wx-preview-open').click();
+  await expect(sky).toHaveAttribute('data-light', 'day');
+  await page.clock.setFixedTime(new Date('2026-10-06T12:02:00Z'));
+  await page.locator('.wx-preview-close').click();
+  await expect(sky).toHaveAttribute('data-light', 'night');
+  await page.locator('.wx-preview-open').click();
+  await expect(sky).toHaveAttribute('data-light', 'night');
+  await expect(page.locator('.wx-preview output')).toContainText('2:02 PM');
+});
+
+test('the sky follows each input while card colors settle on release or rest', async ({page}) => {
+  await mockShortForecast(page, null, [0, 95, 75]);
+  await page.goto(paris);
+  await page.locator('.wx-preview-open').click();
+  const detail = page.locator('#weatherDetail');
+  const slider = page.locator('.wx-preview').getByRole('slider');
+  await page.clock.pauseAt(new Date('2026-10-06T12:01:00Z'));
+  const drag = index => slider.evaluate((el, value) => {
+    el.value = String(value);
+    el.dispatchEvent(new Event('input', {bubbles:true}));
+    return document.getElementById('weatherDetailSky').className;
+  }, index);
+  expect(await drag(1)).toContain('wx-sky--storm');
+  expect(await drag(2)).toContain('wx-sky--snow');
+  await expect(detail).toHaveAttribute('data-card-sky', 'day');
+  await expect(page.locator('#weatherDetailFx .wx-lightning')).toHaveCount(0);
+  await slider.dispatchEvent('change');
+  await expect(detail).toHaveAttribute('data-card-sky', 'snow');
+  await drag(1);
+  await page.clock.runFor(200);
+  await expect(detail).toHaveAttribute('data-card-sky', 'storm');
+  await drag(2);
+  await page.locator('.wx-preview-close').click();
+  await page.clock.runFor(300);
+  await expect(detail).toHaveAttribute('data-card-sky', 'day');
+  await expect(page.locator('#weatherDetailFx .wx-snow')).toHaveCount(0);
 });
 
 test('sky timeline exposes local solar events and selects hours by scrubber or forecast row', async ({page}) => {

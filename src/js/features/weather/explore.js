@@ -69,6 +69,8 @@
       const isNight = i === 0 ? currentSky.night
         : Number.isFinite(day?.sunrise) && Number.isFinite(day?.sunset) ? at < day.sunrise || at >= day.sunset
         : night(pack, reading.time);
+      // Reuse city-local crossings on the first drag as well as repeat visits.
+      if (i) frames[i].solar = {...day, night:isNight};
       const code = reading.weather_code;
       const {warmth, twilight, cloud} = W.atmosphere.lighting(code, isNight, {
         ...day, at, lat, lon, cloud:reading.cloud_cover
@@ -154,7 +156,7 @@
       deps.rememberHour?.(undefined);
       strip.scrollLeft = previousScroll;
       hero.replaceChildren(...original);
-      renderCitySky(pack, current);
+      renderCitySky(current, deps.citySkyOptions(pack, current));
       button.closest('.weather-mod').querySelector('[data-preview-hour]')?.removeAttribute('data-preview-hour');
       button.setAttribute('aria-expanded','false');
       button.focus({preventScroll:true});
@@ -205,6 +207,9 @@
       const output = panel.querySelector('output');
       const controls = panel.querySelector('.wx-preview-panel');
       const readingGroup = panel.querySelector('.wx-preview-reading');
+      const degrees = readingGroup.querySelector('.weather-detail-temp');
+      const summary = readingGroup.querySelector('.weather-detail-cond');
+      const nowButton = panel.querySelector('[data-current]');
       const root = document.documentElement;
       const abort = new AbortController();
       const {signal} = abort;
@@ -226,14 +231,37 @@
         strip.scrollLeft = left;
         expand.focus({preventScroll:true});
       }
-      function select(index) {
+      let paletteTimer;
+      function settlePalette() {
+        if (paletteTimer === undefined) return;
+        clearTimeout(paletteTimer);
+        paletteTimer = undefined;
+        if (panel.isConnected) deps.renderForecastPalette(panel.forecast.reading, panel.forecast.options);
+      }
+      function select(index, scrubbing = false) {
+        if (index && index === selectedIndex) {
+          if (!scrubbing) settlePalette();
+          return;
+        }
+        const previous = frames[selectedIndex];
         selectedIndex = index;
-        const {reading, at, label, item:chosen} = frames[index];
-        const options = renderCitySky(pack, reading, at);
+        const frame = frames[index];
+        const {reading, at, label, item:chosen} = frame;
+        // Forecast hours are fixed until refresh. Now can cross sunset while open.
+        if (!index || !frame.options) {
+          frame.options = deps.citySkyOptions(pack, reading, index ? at : undefined, frame.solar);
+        }
+        const options = frame.options;
         panel.forecast = {reading, options};
+        clearTimeout(paletteTimer);
+        paletteTimer = undefined;
+        // Keep every sky and reading synchronous. Avoid restarting all card
+        // transitions until the thumb rests or the user commits a value.
+        renderCitySky(reading, options, scrubbing);
+        if (scrubbing) paletteTimer = setTimeout(settlePalette, 140);
         slider.value = String(index);
         panel.dataset.at = index ? String(at) : 'now';
-        strip.querySelector('[data-preview-hour]')?.removeAttribute('data-preview-hour');
+        previous?.item?.removeAttribute('data-preview-hour');
         chosen?.setAttribute('data-preview-hour', '');
         for (const event of events.children) {
           event.setAttribute('aria-pressed', String(event.dataset.previewControl === String(at)));
@@ -251,10 +279,12 @@
         const temperature = fmtTemp(reading.temperature_2m);
         const condition = condLabel(reading.weather_code);
         slider.setAttribute('aria-valuetext', [label, condition, temperature].join(', '));
-        output.textContent = index ? label : formatter.format(at);
-        panel.querySelector('.weather-detail-temp').textContent = temperature;
-        panel.querySelector('.weather-detail-cond').innerHTML = condIcon(reading.weather_code, options.night) + ' ' + esc(condition);
-        panel.querySelector('[data-current]').disabled = index === 0;
+        output.textContent = index ? label : formatter.format(options.at);
+        if (degrees.textContent !== temperature) degrees.textContent = temperature;
+        if (!index || !previous || previous.reading.weather_code !== reading.weather_code || previous.options.night !== options.night) {
+          summary.innerHTML = condIcon(reading.weather_code, options.night) + ' ' + esc(condition);
+        }
+        nowButton.disabled = index === 0;
       }
       for (let i = 1; i < frames.length && events.childElementCount < 3; i++) {
         const {reading, label} = frames[i];
@@ -265,7 +295,7 @@
         const description = label + ' · ' + condLabel(reading.weather_code);
         change.setAttribute('aria-label', description);
         change.title = description;
-        change.innerHTML = condIcon(reading.weather_code, deps.night(pack, reading.time))
+        change.innerHTML = condIcon(reading.weather_code, frames[i].solar.night)
           + '<span>' + esc(shortTime.format(frames[i].at)) + '</span>';
         change.addEventListener('click', () => choose(i));
         events.append(change);
@@ -316,6 +346,7 @@
         else syncPlayback();
       });
       disposePreview = () => {
+        clearTimeout(paletteTimer);
         clearTimeout(playbackTimer);
         playbackTimer = undefined;
         cancelAnimationFrame(scrollFrame);
@@ -335,11 +366,11 @@
         updatePlaybackButton();
       });
       slider.addEventListener('pointerdown', pause);
-      slider.addEventListener('change', remember);
+      slider.addEventListener('change', () => { settlePalette(); remember(); });
       slider.addEventListener('input', () => {
         const index = Number(slider.value);
         pause();
-        select(index);
+        select(index, true);
       });
       let startPoint;
       strip.addEventListener('pointerdown', event => { startPoint = [event.clientX, event.clientY]; }, {signal});
@@ -353,7 +384,7 @@
         choose(i);
         item.focus({preventScroll:true});
       }, {signal});
-      panel.querySelector('[data-current]').addEventListener('click', () => { choose(0); slider.focus(); });
+      nowButton.addEventListener('click', () => { choose(0); slider.focus(); });
       panel.querySelector('.wx-preview-close').addEventListener('click', close);
       expand.addEventListener('click', () => {
         enterSkyFocus({top:scroll.scrollTop, left:strip.scrollLeft});

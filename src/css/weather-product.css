@@ -13,13 +13,13 @@ body.duskline .weather-detail.wx-mods-light .weather-mod {
   backdrop-filter: none !important;
   -webkit-backdrop-filter: none !important;
 }
-.weather-detail.wx-sky--day { --wx-card-day:rgba(185,221,246,.86); }
-.weather-detail.wx-sky--cloud { --wx-card-day:rgba(193,218,240,.88); }
-.weather-detail.wx-sky--snow { --wx-card-day:rgba(222,234,247,.9); }
-.weather-detail.wx-sky--fog { --wx-card-day:rgba(216,225,230,.9); }
-.weather-detail.wx-sky--rain { --wx-card-night:rgba(32,47,68,.87); }
-.weather-detail.wx-sky--storm { --wx-card-night:rgba(38,41,63,.9); }
-.weather-detail.wx-sky--night { --wx-card-night:rgba(36,45,78,.84); }
+.weather-detail[data-card-sky="day"] { --wx-card-day:rgba(185,221,246,.86); }
+.weather-detail[data-card-sky="cloud"] { --wx-card-day:rgba(193,218,240,.88); }
+.weather-detail[data-card-sky="snow"] { --wx-card-day:rgba(222,234,247,.9); }
+.weather-detail[data-card-sky="fog"] { --wx-card-day:rgba(216,225,230,.9); }
+.weather-detail[data-card-sky="rain"] { --wx-card-night:rgba(32,47,68,.87); }
+.weather-detail[data-card-sky="storm"] { --wx-card-night:rgba(38,41,63,.9); }
+.weather-detail[data-card-sky="night"] { --wx-card-night:rgba(36,45,78,.84); }
 body.duskline .weather-detail.wx-mods-light .weather-mod-daily .weather-daily-lo {
   color: var(--wx-mod-muted) !important;
   opacity: 1;

@@ -2968,19 +2968,24 @@
     try { detailBack.focus({ preventScroll: true }); } catch (e) {}
   }
 
-  function citySkyOptions(pack, cur, at = Date.now()) {
+  function citySkyOptions(pack, cur, at = Date.now(), solar) {
     const c = pack.city;
     const zone = cityTimeZone(pack, c);
     const daily = pack.weather.daily || {};
     const future = cur !== pack.weather.current;
     const hour = future ? wallHour(cur.time, zone) : localHourForPack(pack);
     const seed = Math.abs(Math.round((c.lat || 0) * 100) + Math.round((c.lon || 0) * 10));
-    const solarDay = future ? (daily.time || []).indexOf(chartsApi.localDateKey(at, zone)) : dailyTodayIndex(daily, zone);
+    if (!solar) {
+      const index = future ? (daily.time || []).indexOf(chartsApi.localDateKey(at, zone)) : dailyTodayIndex(daily, zone);
+      solar = {
+        night: isNightForPack(pack, future ? cur.time : undefined),
+        sunrise: stampToMs(daily.sunrise?.[index], zone),
+        sunset: stampToMs(daily.sunset?.[index], zone)
+      };
+    }
     return {
       live: !future && !pack.stored,
-      at, hour, seed, night: isNightForPack(pack, future ? cur.time : undefined),
-      sunrise: stampToMs(daily.sunrise?.[solarDay], zone),
-      sunset: stampToMs(daily.sunset?.[solarDay], zone),
+      at, hour, seed, ...solar,
       timeZone: zone,
       lat: c.lat, lon: c.lon,
       cloud: cur.cloud_cover, low: cur.cloud_cover_low, mid: cur.cloud_cover_mid, high: cur.cloud_cover_high,
@@ -2994,13 +2999,13 @@
     };
   }
 
-  function renderCitySky(pack, cur, at, skyOpts = citySkyOptions(pack, cur, at)) {
-    // Gradient on shell; ornaments/rain only on sky layer (avoid double rain)
-    applySky(detailEl, cur.weather_code, cur.time, Object.assign({}, skyOpts, { noOrnaments: true }));
-    if (detailSky) {
-      applySky(detailSky, cur.weather_code, cur.time, skyOpts);
-    }
-    return skyOpts;
+  function renderForecastPalette(cur, options) {
+    applySky(detailEl, cur.weather_code, cur.time, {...options, paletteOnly:true});
+  }
+
+  function renderCitySky(cur, options, deferPalette = false) {
+    if (!deferPalette) renderForecastPalette(cur, options);
+    applySky(detailSky, cur.weather_code, cur.time, options);
   }
 
   const hourlyMetrics = {
@@ -3344,14 +3349,15 @@
       W.explore.bind({button:previewButton, previewAt, restoring:!!previousPreview, restorePreviewFocus, hero:detailHero, scroll:detailScroll,
         restoreSkyFocus:previousPreview?.skyFocus,
         pack, currentSky, t, fmtTemp, condLabel, condIcon, escapeHtml, night:isNightForPack,
-        renderCitySky, locale:localeTag(), openShare:openShareSheet, rememberHour:navigationApi?.preview});
+        citySkyOptions, renderForecastPalette, renderCitySky,
+        locale:localeTag(), openShare:openShareSheet, rememberHour:navigationApi?.preview});
       if (focused?.matches('.wx-preview-open')) previewButton.focus({preventScroll:true});
     } else if (restorePreviewFocus || focused?.matches('.wx-preview-open')) {
       (detailMods.querySelector('.weather-hourly-open') || detailBack).focus({preventScroll:true});
     }
     // A restored preview already painted its selected hour. Painting current
     // conditions first would discard its layers and scheduled lightning.
-    if (!detailHero.querySelector('.wx-preview')) renderCitySky(pack, cur, currentSky.at, currentSky);
+    if (!detailHero.querySelector('.wx-preview')) renderCitySky(cur, currentSky);
     if (sharedHour) {
       const slider = detailHero.querySelector('[data-preview-control="slider"]');
       if (slider) restoreFocus(slider);

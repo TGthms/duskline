@@ -532,6 +532,13 @@
       el.style.setProperty('--wx-sky-1', s.c1);
       el.style.setProperty('--wx-sky-2', s.c2);
 
+      // A card palette can settle after the sky. A sky mode class here would
+      // also target nested clouds, stars and precipitation while scrubbing.
+      if (opts.paletteOnly) {
+        el.dataset.cardSky = skyModeFromCode(code, hour, level === 'off', night);
+        return;
+      }
+
       const intensity = precipIntensity(code, opts.precipMm);
       if (!isRow && !opts.noOrnaments) {
         ensureOrnaments(el);
@@ -556,8 +563,7 @@
         }
       }
 
-      // The row palette and detail layers own their backgrounds in CSS.
-      // The outer detail shell only needs its palette and mode class.
+      // List rows use a static palette without sky layers.
       if (isRow || opts.noOrnaments) {
         paintSkyModeClassOnly(el, code, hour, {isRow, night, staticFx:isRow || level === 'off'});
       } else {
@@ -643,7 +649,7 @@
     }
     function ensureOrnaments(host) {
       if (!host) return null;
-      let box = host.querySelector('.wx-ornaments');
+      let box = host.querySelector(':scope > .wx-ornaments');
       if (!box) {
         box = document.createElement('div');
         box.className = 'wx-ornaments';
@@ -852,7 +858,8 @@
       host.classList.add('wx-sky--' + mode);
       if (opts.isRow) host.classList.add('wx-sky--row');
       else host.classList.remove('wx-sky--row');
-      const box = host.querySelector('.wx-ornaments');
+      // The detail shell sets card colors. Its nested sky owns its own canvases.
+      const box = host.querySelector(':scope > .wx-ornaments');
       if (box) {
         try { box.remove(); } catch (e) { box.innerHTML = ''; }
       }
