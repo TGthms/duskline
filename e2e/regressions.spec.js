@@ -563,6 +563,8 @@ test('image sharing uses the native sheet on the tap and cancellation never down
   await share.press('Enter');
   const image = page.locator('[data-share=image]');
   await expect(image).toBeEnabled();
+  await expect(image.locator('canvas')).toBeVisible();
+  await expect(image).toHaveAccessibleDescription(/Tokyo/);
   await expect(page.locator('[data-share=link]')).toBeVisible();
   await page.locator('#weatherSheetPanel').screenshot({path:testInfo.outputPath('share.png')});
   await image.click();

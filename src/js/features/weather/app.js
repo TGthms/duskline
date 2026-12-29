@@ -5451,9 +5451,15 @@
     const temperature = fmtTemp(reading.temperature_2m) + (useF() ? 'F' : 'C');
     const condition = condLabel(reading.weather_code);
     const description = [place, temperature, condition, date].join(', ');
-    W.explore.postcard(detailSky, skyApi, options, reading.weather_code, place, temperature, condition, date, source)
+    const thumbnail = document.createElement('canvas');
+    thumbnail.width = 144;
+    thumbnail.height = 180;
+    thumbnail.setAttribute('aria-hidden','true');
+    W.explore.postcard(detailSky, skyApi, options, reading.weather_code, place, temperature, condition, date, source, thumbnail)
       .then(file => {
         if (generation !== sheetGen) return;
+        if (thumbnail.getContext('2d')) image.querySelector('svg')?.replaceWith(thumbnail);
+        image.setAttribute('aria-description', description);
         image.removeAttribute('aria-busy');
         image.disabled = false;
         image.addEventListener('click', () => runShare(image, () => shareForecastImage(file, description)));

@@ -380,7 +380,7 @@
     button.addEventListener('click', () => button.getAttribute('aria-expanded') === 'true' ? close() : open());
   }
 
-  async function postcard(sky, skyApi, options, code, city, temperature, condition, time, source) {
+  async function postcard(sky, skyApi, options, code, city, temperature, condition, time, source, thumbnail) {
     const canvas = document.createElement('canvas');
     canvas.width = 1080;
     canvas.height = 1350;
@@ -511,6 +511,12 @@
     text(source === 'nws' ? 'NWS' : source === 'nws+om' ? 'NWS · Open-Meteo' : 'Open-Meteo', 1264, '500 30px');
     const blob = await new Promise(resolve => canvas.toBlob(resolve, 'image/png'));
     if (!blob) throw new Error('Canvas export failed');
+    // Reuse the final pixels. No second PNG decode or object URL is needed.
+    const preview = thumbnail?.getContext('2d');
+    if (preview) {
+      preview.imageSmoothingQuality = 'high';
+      preview.drawImage(canvas, 0, 0, thumbnail.width, thumbnail.height);
+    }
     return new File([blob], 'duskline-' + city + '.png', {type:'image/png'});
   }
   W.explore = {bind, astronomyCard, postcard, hasPreviewHour};
