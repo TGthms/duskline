@@ -512,6 +512,42 @@ test('notification Retry is hidden while off and recent activity keeps its headi
   await expect(page.getByRole('button', { name: 'Retry', exact: true })).toBeHidden();
   await expect(page.getByRole('group', { name: 'Recent activity' })).toBeVisible();
 });
+test('recent activity dates settings synchronization separately from checks and tests', async ({ page }) => {
+  const f = await fixtures(page);
+  const initialSync = '2026-10-25T14:00:00.000Z';
+  const providerCheck = '2026-10-25T14:05:00.000Z';
+  const testTime = '2026-10-25T14:10:00.000Z';
+  const preferencesSync = '2026-10-25T14:15:00.000Z';
+  await page.clock.setFixedTime(new Date(initialSync));
+  await page.goto('/');
+  await settings(page);
+  const activity = page.getByRole('group', { name: 'Recent activity' });
+  const syncTime = activity.getByText(/^Last settings sync/).locator('time');
+  await expect(activity.getByText('No recent activity.')).toBeVisible();
+  await page.getByLabel('Weather notifications', { exact: true }).check();
+  await expect(syncTime).toHaveAttribute('datetime', initialSync);
+  await expect(syncTime).toHaveText(await page.evaluate((value) => new Date(value).toLocaleString('en'), initialSync));
+
+  const [record] = f.records.values();
+  record.lastCheckedAt = providerCheck;
+  record.renewedAt = providerCheck;
+  await page.evaluate(() => window.DusklineWeather.pushNotifications.reconcile(true));
+  await expect(activity.getByText(/^Last provider check/)).toBeVisible();
+  await expect(syncTime).toHaveAttribute('datetime', initialSync);
+
+  record.activity.push({ kind: 'test', status: 'accepted', accepted_at: testTime });
+  await page.clock.setFixedTime(new Date(testTime));
+  await page.getByRole('button', { name: 'Send test notification', exact: true }).click();
+  await expect(activity.getByText(/Send test notification · Accepted by push service/)).toBeVisible();
+  await expect(syncTime).toHaveAttribute('datetime', initialSync);
+  expect(f.calls.filter(({ path }) => path === 'subscribe')).toHaveLength(1);
+
+  await page.clock.setFixedTime(new Date(preferencesSync));
+  await page.getByLabel('Minimum severity').selectOption('extreme');
+  await page.getByRole('button', { name: 'Save preferences', exact: true }).click();
+  await expect(syncTime).toHaveAttribute('datetime', preferencesSync);
+  expect(f.calls.filter(({ path }) => path === 'subscribe')).toHaveLength(2);
+});
 test('storage failure cannot prevent disabling delivery', async ({ page }) => {
   const f = await fixtures(page);
   await page.goto('/');

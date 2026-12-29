@@ -277,6 +277,19 @@
     }
     function paintActivity(root) {
       root.replaceChildren();
+      if (
+        phase === 'active' && state.enabled && state.synced &&
+        global.Notification?.permission === 'granted' &&
+        Number.isFinite(state.renewedAt) && state.renewedAt > 0 && state.renewedAt <= 8.64e15
+      ) {
+        const p = document.createElement('p');
+        const time = document.createElement('time');
+        const date = new Date(state.renewedAt);
+        time.dateTime = date.toISOString();
+        time.textContent = date.toLocaleString(deps.locale());
+        p.append(t('lastSync', 'Last settings sync') + ' · ', time);
+        root.append(p);
+      }
       if (remote?.lastCheckedAt) {
         const p = document.createElement('p');
         p.textContent =
@@ -320,6 +333,7 @@
       if (state.endpoint) {
         await request('unsubscribe', identity());
         state.synced = '';
+        state.renewedAt = 0;
         remote = null;
         persist();
       }
@@ -501,6 +515,7 @@
       deliveryMessage = '';
       deliveryFailed = false;
       state.enabled = false;
+      state.renewedAt = 0;
       // Storage failure must never prevent stopping browser/server delivery.
       let storageFailure;
       try {
