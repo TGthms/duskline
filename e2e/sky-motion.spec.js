@@ -160,3 +160,23 @@ test('a crescent blocks the bright star behind it after rotating to landscape', 
   await page.setViewportSize({width:390,height:844});
   await expect(star).toBeVisible();
 });
+
+test('exposed rain keeps moving on wide screens and pauses under the forecast on phones', async ({page})=>{
+  await page.setViewportSize({width:1440,height:620});
+  await page.goto('/?city=paris');
+  await expect(page.locator('.wx-preview-open')).toBeVisible();
+  await page.locator('#weatherDetailSky').evaluate(el=>{
+    window.DusklineWeather.factories.sky({motionLevel:()=> 'full'}).applySky(el,63,null,{hour:12,night:false,windMs:5});
+  });
+  const detail = page.locator('#weatherDetail');
+  const scroll = page.locator('#weatherDetailScroll');
+  const rain = page.locator('#weatherDetailFx .wx-rain').first();
+  await scroll.evaluate(el=>el.scrollTop=el.scrollHeight);
+  await expect(detail).toHaveClass(/wx-below-hero/);
+  await expect(rain).toHaveCSS('animation-play-state','running');
+  await page.setViewportSize({width:390,height:620});
+  await scroll.evaluate(el=>el.scrollTop=el.scrollHeight);
+  await expect(rain).toHaveCSS('animation-play-state','paused');
+  await scroll.evaluate(el=>el.scrollTop=0);
+  await expect(rain).toHaveCSS('animation-play-state','running');
+});

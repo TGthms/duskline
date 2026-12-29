@@ -4649,8 +4649,14 @@ html:not([data-motion-effective="off"]) body.page-tools:has(.weather-root) .weat
 }
 
 
-/* Preserve the visible sky and animation phase when the forecast covers the hero. */
-.weather-detail.wx-below-hero :is(.wx-cloud,.wx-rain,.wx-snow,.wx-meteor,.wx-fog,.wx-stars i),
+/* At wide sizes the 1180px forecast still leaves the sky exposed on both
+   sides. On smaller screens hold the same scene beneath the cards. */
+@media (max-width:1279px) {
+  .weather-detail.wx-below-hero :is(.wx-cloud,.wx-rain,.wx-snow,.wx-fog,.wx-stars i) {
+    animation-play-state:paused !important;
+  }
+}
+.weather-detail.wx-below-hero .wx-meteor,
 #weatherDetail.wx-page-hidden :is(.wx-ornament,.wx-stars i),
 html.wx-sheet-open #weatherDetail :is(.wx-ornament,.wx-stars i) { animation-play-state:paused !important; }
 .weather-detail.wx-below-hero .weather-detail-bar { background:rgba(10,26,48,.96) !important; }
