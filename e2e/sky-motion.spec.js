@@ -63,12 +63,15 @@ test('wet hours reuse the veil and keep its visible layers synchronized @core', 
     const background = el => getComputedStyle(el.querySelector('.wx-layer-base')).backgroundImage;
 
     paint(61);
-    const veil = fx.nextElementSibling;
+    const band = fx.nextElementSibling;
+    const veil = band.firstElementChild;
+    const bounds = el => el.getBoundingClientRect().toJSON();
+    const geometry = { band: bounds(band), sky: bounds(sky), veil: bounds(veil) };
     const ceiling = veil.querySelector('.wx-cloud-1');
     const dayRain = background(veil);
     const rainbowAppeared = veil.hasAttribute('data-rainbow');
     paint(61, {hour: 10});
-    const reused = fx.nextElementSibling === veil && veil.querySelector('.wx-cloud-1') === ceiling;
+    const reused = fx.nextElementSibling === band && band.firstElementChild === veil && veil.querySelector('.wx-cloud-1') === ceiling;
 
     paint(65, {night: true, precipMm: 9, low: 65});
     const updatedRain = {
@@ -83,7 +86,7 @@ test('wet hours reuse the veil and keep its visible layers synchronized @core', 
     };
     paint(75);
     const updatedSnow = {
-      reused: fx.nextElementSibling === veil,
+      reused: fx.nextElementSibling === band && band.firstElementChild === veil,
       snow: veil.classList.contains('wx-sky--snow'),
       rain: veil.classList.contains('wx-sky--rain'),
       background: background(veil),
@@ -95,13 +98,15 @@ test('wet hours reuse the veil and keep its visible layers synchronized @core', 
     const reduced = !veil.isConnected && !fx.hasAttribute('data-static-fade') && !!fx.querySelector('.wx-snow');
     motion = 'full';
     paint(61);
-    const restored = fx.hasAttribute('data-static-fade') && fx.nextElementSibling.classList.contains('wx-precip-veil');
+    const restored = fx.hasAttribute('data-static-fade') && fx.nextElementSibling.firstElementChild.classList.contains('wx-precip-veil');
     paint(0);
-    const cleared = !fx.hasAttribute('data-static-fade') && !document.querySelector('.wx-precip-veil');
+    const cleared = !fx.hasAttribute('data-static-fade') && !document.querySelector('.wx-precip-band, .wx-precip-veil');
 
-    return { rainbowAppeared, reused, updatedRain, updatedSnow, reduced, restored, cleared };
+    return { geometry, rainbowAppeared, reused, updatedRain, updatedSnow, reduced, restored, cleared };
   });
   expect(result).toMatchObject({ rainbowAppeared: true, reused: true, reduced: true, restored: true, cleared: true });
+  expect(result.geometry.veil).toEqual(result.geometry.sky);
+  expect(result.geometry.band).toMatchObject({ top: 75, bottom: 380 });
   expect(result.updatedRain).toMatchObject({ light: 'night', intensity: 'heavy', changed: true, rainbow: false });
   expect(result.updatedRain.ceiling).toBe(result.updatedRain.skyCeiling);
   expect(result.updatedRain.background).toBe(result.updatedRain.skyBackground);
@@ -179,4 +184,38 @@ test('exposed rain keeps moving on wide screens and pauses under the forecast on
   await expect(rain).toHaveCSS('animation-play-state','paused');
   await scroll.evaluate(el=>el.scrollTop=0);
   await expect(rain).toHaveCSS('animation-play-state','running');
+});
+
+test('expanded precipitation covers both crosswinds through rotation without restarting', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto('/?city=paris');
+  await page.locator('.wx-preview-open').click();
+  await page.locator('.wx-preview-expand').click();
+  const fx = page.locator('#weatherDetailFx');
+  for (const [code, windDeg] of [[65, 90], [75, 270]]) {
+    const falls = await fx.evaluateHandle((host, { code, windDeg }) => {
+      const api = window.DusklineWeather.factories.sky({ motionLevel: () => 'full' });
+      api.applySky(document.getElementById('weatherDetailSky'), code, null, {
+        hour: 11, windDeg, windMs: 14, gust: 23, precipMm: 8
+      });
+      return host.getAnimations({ subtree: true }).filter(a => a.animationName === 'wxFall');
+    }, { code, windDeg });
+    await expect(page.locator('.wx-precip-band')).toBeHidden();
+    for (const viewport of [{ width: 390, height: 844 }, { width: 844, height: 390 }]) {
+      await page.setViewportSize(viewport);
+      const coverage = await fx.evaluate((host, animations) => {
+        const skew = parseFloat(getComputedStyle(host).getPropertyValue('--wx-rain-skew'));
+        const overhang = host.clientHeight / 2 * Math.tan(Math.abs(skew) * Math.PI / 180);
+        return animations.map(animation => {
+          const plane = animation.effect.target;
+          const sway = plane.getAnimations().find(a => a.animationName === 'wxSway');
+          const drift = sway ? parseFloat(sway.effect.getKeyframes()[1].translate) : 0;
+          return plane.getAnimations().includes(animation) && overhang > 40 &&
+            (plane.offsetWidth - host.clientWidth) / 2 >= overhang + drift;
+        });
+      }, falls);
+      expect(coverage).toEqual(code === 65 ? [true, true, true] : [true, true]);
+    }
+    await falls.dispose();
+  }
 });

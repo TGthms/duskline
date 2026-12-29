@@ -386,8 +386,15 @@ html[data-motion-effective="off"] .weather-page * { transition:none !important; 
 .weather-detail:has(.wx-preview[data-sky-focus]) .weather-detail-fx {
   max-height:none;
   mask-image:none;
+  /* Extend the planes on both sides as the skewed window grows. */
+  --wx-wind-extra:calc(max(0px, 50vh - 190px) * var(--wx-wind-slope,0));
 }
-.weather-detail:has(.wx-preview[data-sky-focus]) .wx-precip-veil { display:none; }
+@supports (height:1cqh) {
+  .weather-detail:has(.wx-preview[data-sky-focus]) .weather-detail-fx {
+    --wx-wind-extra:calc(max(0px, 50cqh - 190px) * var(--wx-wind-slope,0));
+  }
+}
+.weather-detail:has(.wx-preview[data-sky-focus]) .wx-precip-band { display:none; }
 .weather-detail:has(.wx-preview[data-sky-focus]) .weather-detail-hero::before {
   background:radial-gradient(ellipse min(58vw,350px) 54% at 50% 48%,#0b20476e,transparent);
 }

@@ -677,16 +677,18 @@
 
     function configurePrecip(fx, opts, intensity, drift, level) {
       const wind = opts.windMs;
-      const skew = rainSkewDeg(opts.windDeg, wind);
+      const skew = rainSkewDeg(opts.windDeg, wind).toFixed(1);
       // Skew is centred on the 380px precipitation window. The fall runs
       // inside the skew, so only half the window contributes to each margin.
-      const margin = Math.ceil(190 * Math.tan(Math.abs(skew) * Math.PI / 180));
+      const slope = Math.tan(Math.abs(skew) * Math.PI / 180);
+      const margin = Math.ceil(190 * slope);
       const duration = !Number.isFinite(wind) || wind < 0
         ? 1.15 : 1.32 - Math.min(.4, wind / 28);
       const opacity = level === 'reduced'
         ? Math.min(.42, .28 + intensity * .2)
         : Math.min(.58, .32 + intensity * .32);
-      fx.style.setProperty('--wx-rain-skew', skew.toFixed(1) + 'deg');
+      fx.style.setProperty('--wx-rain-skew', skew + 'deg');
+      fx.style.setProperty('--wx-wind-slope', String(slope));
       fx.style.setProperty('--wx-wind-margin', (margin + 2) + 'px');
       fx.style.setProperty('--wx-particle-x', ((opts.seed || 0) * 37 % 997) + 'px');
       fx.style.setProperty('--wx-rain-dur', duration.toFixed(2) + 's');
@@ -791,11 +793,12 @@
     // frames. Only precipitation scenes have a stationary cloud ceiling.
     function syncPrecipVeil(sky, fx) {
       const previous = fx.nextElementSibling;
-      const veil = previous?.classList.contains('wx-precip-veil') ? previous : null;
+      const band = previous?.classList.contains('wx-precip-band') ? previous : null;
+      const veil = band?.firstElementChild;
       const active = !!fx.firstElementChild && motionFull();
       fx.toggleAttribute('data-static-fade', active);
       if (!active) {
-        veil?.remove();
+        band?.remove();
         return;
       }
       if (!veil) {
@@ -805,7 +808,11 @@
         for (const layer of sky.querySelectorAll('.wx-layer-base, .wx-layer-a, .wx-layer-b, .wx-optics, .wx-cloud, .wx-snow-haze')) {
           copy.appendChild(layer.cloneNode(false));
         }
-        fx.after(copy);
+        const wrapper = document.createElement('div');
+        wrapper.className = 'wx-precip-band';
+        wrapper.setAttribute('aria-hidden', 'true');
+        wrapper.appendChild(copy);
+        fx.after(wrapper);
         return;
       }
 

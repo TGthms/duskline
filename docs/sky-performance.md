@@ -50,3 +50,16 @@ On macOS arm64 with headless Chromium 151.0.7922.34, three samples per version u
 | Intervals above 25 ms | 4 | 0 |
 
 Use these results as a local reference. If style time rises again, check whether changes inside the preview invalidate selectors on the entire document. The detail view and sheet already expose their state through classes.
+
+## WebKit precipitation layers
+
+With full motion, open Sky Preview and inspect the layers inside `#weatherDetail` after the sky settles. At 390 × 844 and DPR 3, the stationary fade should cover 390 × 305 CSS pixels, starting 75 px below the top. Its inner sky should match the original sky's bounds, including the 4 px bleed. Check that the three heavy rain planes or two snow planes move without accumulating paints. Expand the sky and rotate with a strong crosswind. The fade should disappear and the particles should still reach all four corners.
+
+In a local Playwright WebKit 2336 run with iPhone 13 emulation, heavy precipitation at 14 m/s from the west gave these sums of the layer inspector's memory estimates for the detail subtree. The two samples 1.2 seconds apart had unchanged particle paint counts.
+
+| Scene | Before (`690e665`) | Bounded fade and shared sky backing |
+| --- | ---: | ---: |
+| Heavy rain | 141.8 MB | 114.4 MB |
+| Heavy snow | 132.7 MB | 105.4 MB |
+
+The fade used 8.6 MB instead of 23.7 MB and a separate 12.2 MB sky backing was no longer present. These estimates depend on engine, viewport and scale. Measure power, thermal behavior and delivered frame cadence on a physical device separately.

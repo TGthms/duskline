@@ -32,7 +32,7 @@ async function gallery(browser, width) {
       const shell = document.getElementById('weatherDetail');
       const {sunrise, sunset} = window.SunCalc.getTimes(new Date(at + (hour < 2 ? 43200000 : 0)), 48.85, 2.35);
       const night = at < sunrise || at >= sunset;
-      api.applySky(shell, code, null, {hour, night, noOrnaments:true});
+      api.applySky(shell, code, null, {hour, night, paletteOnly:true});
       api.applySky(sky, code, null, {at, hour, lat:48.85, lon:2.35, sunrise:+sunrise, sunset:+sunset,
         night, cloud, usAqi, visibility, windMs:6, windDeg:230, seed:4908});
       document.querySelector('.weather-detail-insight')?.remove();

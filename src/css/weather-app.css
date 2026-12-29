@@ -2297,16 +2297,38 @@ body.wx-page-canvas-light .weather-attribution {
   position: absolute;
   inset: 0;
 }
-/* Match the sky's 4px bleed. Only the band over the particles needs paint. */
-.weather-detail-sky.wx-precip-veil {
-  z-index:1 !important;
-  transform:none;
-  clip-path:inset(79px 0 max(0px, 100% - 384px));
-  mask-image:linear-gradient(transparent 79px,rgba(0,0,0,.45) 184px,#000 374px);
+/* Keep the static mask's backing store within the fade, while the sky
+   inside it uses the same dimensions and bleed as the original. */
+.weather-detail { container-type:size; }
+.weather-detail-sky:has(+ .weather-detail-fx[data-static-fade]),
+.weather-detail-sky.wx-precip-veil { transform:none; }
+.wx-precip-band {
+  position:absolute;
+  inset:0;
+  z-index:1;
+  pointer-events:none;
+  overflow:hidden;
+  --wx-fade:linear-gradient(transparent 75px,rgba(0,0,0,.45) 180px,#000 370px);
+  -webkit-mask-image:var(--wx-fade);
+  mask-image:var(--wx-fade);
+}
+@supports not (height:1cqh) {
+  .wx-precip-band { clip-path:inset(75px 0 max(0px, 100% - 380px)); }
+}
+@supports (height:1cqh) {
+  .wx-precip-band {
+    top:75px;
+    max-height:305px;
+    --wx-fade:linear-gradient(transparent,rgba(0,0,0,.45) 105px,#000 295px);
+  }
+  .weather-detail-sky.wx-precip-veil {
+    top:-79px !important;
+    height:calc(100cqh + 8px);
+  }
 }
 html[data-motion-effective="full"] .weather-detail-fx[data-static-fade] { mask-image:none; }
-html:not([data-motion-effective="full"]) .wx-precip-veil,
-.weather-detail:not(.open) .wx-precip-veil,
+html:not([data-motion-effective="full"]) .wx-precip-band,
+.weather-detail:not(.open) .wx-precip-band,
 .weather-detail:not(.open) .weather-detail-fx,
 .weather-detail:not(.open) .wx-ornaments,
 .weather-detail:not(.open) .weather-detail-sky .wx-layer-a,
@@ -2841,9 +2863,9 @@ html[data-motion-effective="full"] .wx-sky--night .wx-stars i:not([hidden]) {
 .wx-rain, .wx-snow {
   --wx-repeat:256px;
   --wx-tile-width:1024px;
-  inset:calc(var(--wx-repeat) * -.5 - 1px) calc(0px - var(--wx-wind-margin,57px) - var(--wx-sway,0px));
+  inset:calc(var(--wx-repeat) * -.5 - 1px) calc(0px - var(--wx-wind-margin,57px) - var(--wx-sway,0px) - var(--wx-wind-extra,0px));
   opacity:0;
-  background-position:var(--wx-particle-x,0px) 0;
+  background-position:calc(var(--wx-particle-x,0px) + var(--wx-wind-extra,0px)) 0;
   background-size:var(--wx-tile-width) var(--wx-repeat);
 }
 .wx-rain-far { --wx-tile-width:920px; }
